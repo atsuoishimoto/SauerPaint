@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src blob: data:">
+<title>Sauer Paint</title>
+<link rel="stylesheet" href="editor.css"></head>
+<body class="empty">
+<header>
+  <button id="new-window" data-t-title="newWindow.key" data-t-label="newWindow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5H3v15h16v-9M3 9h10M19 2v6M16 5h6"/></svg><span data-t="newWindow"></span></button>
+  <button id="open" title="Ctrl+O"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h6l2 3h8v3M3 19l3-8h16l-3 8z"/></svg><span data-t="open"></span></button>
+  <button id="recent" aria-haspopup="menu" title="Ctrl+Shift+O"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3.5 2"/></svg><span data-t="recent"></span><svg class="down" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <span class="sep doc"></span>
+  <button id="save-project" class="doc" data-t-title="saveProject.about"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7"/></svg><span data-t="saveProject"></span></button>
+  <button id="save" class="doc" title="Ctrl+S"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11V4H3v15h9M3 16l5-5 5 5M15.5 8h.01M18 14v7M15 18l3 3 3-3"/></svg><span data-t="saveImage"></span></button>
+  <button id="copy" class="doc main" title="Ctrl+Shift+C"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span data-t="copyImage"></span></button>
+  <span class="grow"></span>
+  <button id="undo" class="doc" data-t-title="undo.key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L3 9l5 5M3 9h11a6 6 0 0 1 0 12h-4"/></svg><span data-t="undo"></span></button>
+  <button id="redo" class="doc" data-t-title="redo.key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4l5 5-5 5M21 9H10a6 6 0 0 0 0 12h4"/></svg><span data-t="redo"></span></button>
+  <span class="sep doc"></span>
+  <button id="settings" data-t-title="settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M12 9.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6M12 5.5V2.5M12 21.5v-3M5.5 12h-3M21.5 12h-3M7.4 7.4L5.3 5.3M18.7 18.7l-2.1-2.1M16.6 7.4l2.1-2.1M5.3 18.7l2.1-2.1"/></svg><span data-t="settings"></span></button>
+</header>
+<main>
+  <nav id="tools" class="doc" data-t-label="tools"></nav>
+  <div id="stage"><div id="checker" hidden></div><canvas id="view" tabindex="0"></canvas><textarea id="text" hidden spellcheck="false" data-t-label="tool.text"></textarea></div>
+  <aside id="side" class="doc" data-t-label="props">
+    <div class="grip" data-col="side" role="separator" aria-orientation="vertical" data-t-label="props.width" data-t-title="grip" tabindex="0"></div>
+    <div id="props"></div>
+  </aside>
+  <aside id="layers" class="doc" data-t-label="layers">
+    <div class="grip" data-col="layers" role="separator" aria-orientation="vertical" data-t-label="layers.width" data-t-title="grip" tabindex="0"></div>
+    <h2><span data-t="layers"></span><button id="layer-add" data-t="layer.add"></button></h2>
+    <div id="layer-list"></div>
+    <div id="layer-ops">
+      <label><span data-t="prop.opacity"></span><input type="range" id="layer-opacity" min="0" max="100"><output id="layer-opacity-v"></output></label>
+      <button id="layer-up" data-t="layer.up"></button><button id="layer-down" data-t="layer.down"></button><button id="layer-del" data-t-title="layer.delete.about" data-t="delete"></button>
+    </div>
+  </aside>
+  <section id="home">
+    <h1>Sauer Paint</h1>
+    <p><button id="home-open" class="link" data-t="home.open"></button></p>
+    <p data-t="home.about"></p>
+    <div id="home-recent"></div>
+  </section>
+</main>
+<footer class="doc"><span id="info"></span><span id="msg" role="status"></span><span class="grow"></span>
+  <button id="zoom-out" data-t-label="zoom.out">−</button><button id="zoom-100" data-t-title="zoom.actual">100%</button><button id="zoom-in" data-t-label="zoom.in">＋</button><button id="zoom-fit" title="Ctrl+0" data-t="zoom.fit"></button>
+</footer>
+<div id="menu" role="menu" hidden></div>
+<dialog id="settings-box" aria-labelledby="settings-title">
+  <h2 id="settings-title" data-t="settings"></h2>
+  <h3 data-t="settings.shortcuts"></h3>
+  <div class="line short"><span data-t="settings.start"></span><button id="short-start" class="block"></button></div>
+  <div class="line short"><span data-t="settings.desktop"></span><button id="short-desktop" class="block"></button></div>
+  <h3 data-t="settings.files"></h3>
+  <div class="line short"><span data-t="settings.openWith"></span><span class="pair"><button id="openwith-add" class="block"></button><button id="openwith-remove" class="block" data-t="settings.openWith.remove"></button></span></div>
+  <p class="hint" data-t="settings.openWith.about"></p>
+  <h3 data-t="settings.target"></h3>
+  <p class="hint"><span data-t="settings.target.about"></span><br><span id="short-target"></span></p>
+  <p id="settings-msg" role="status"></p>
+  <div class="acts"><span class="grow"></span><button id="settings-close" class="main" data-t="close"></button></div>
+</dialog>
+<dialog id="canvas-box" aria-labelledby="canvas-title"><form method="dialog">
+  <h2 id="canvas-title" data-t="canvas"></h2>
+  <label><span data-t="canvas.width"></span><input type="number" id="canvas-w" min="1" step="1" required>px</label>
+  <label><span data-t="canvas.height"></span><input type="number" id="canvas-h" min="1" step="1" required>px</label>
+  <div class="line"><span data-t="canvas.anchor"></span><div id="canvas-anchor" role="group" data-t-label="canvas.anchor"></div></div>
+  <div class="line"><span data-t="canvas.bg"></span><label class="tick"><input type="checkbox" id="canvas-clear"><span data-t="canvas.clear"></span></label><input type="color" id="canvas-bg" data-t-label="canvas.bg"></div>
+  <p class="hint" data-t="canvas.about"></p>
+  <p id="canvas-error" role="alert"></p>
+  <div class="acts"><button type="button" id="canvas-fit" class="block" data-t="canvas.fit"></button><span class="grow"></span><button type="button" id="canvas-cancel" data-t="cancel"></button><button class="main" data-t="change"></button></div>
+</form></dialog>
+<script src="strings.js"></script><script src="shapes.js"></script><script src="editor.js"></script>
+</body></html>

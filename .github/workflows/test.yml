@@ -1,0 +1,41 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # 既定の画面は狭いので、編集ウィンドウが収まる大きさにする
+      - name: 画面を広げる
+        continue-on-error: true
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - run: npm test
+        timeout-minutes: 5
+      - name: 失敗したときの画面を残す
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-out
+          path: test/out
+          if-no-files-found: ignore
+          retention-days: 7
