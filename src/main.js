@@ -4,14 +4,13 @@ const { app, BrowserWindow, Menu, Tray, desktopCapturer, screen, ipcMain, sessio
 const path = require('path');
 const fs = require('fs/promises');
 const fsSync = require('fs');
-const { randomUUID } = require('crypto');
 const { execFile } = require('child_process');
 const { i18n, tr } = require('./i18n');
 const { homepage } = require('../package.json');
 
 const APP_NAME = 'Sauer Paint';
 const PROJECT_EXT = 'sauerpaint';
-const SHAPE_MARK = 'sauerpaint-shapes:';
+const SHAPES = 'electron application/osclipboard;format="SauerPaint.Shapes"'; // 図形をコピーするときの、独自のクリップボード形式
 const webPreferences = { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: false };
 
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'];
@@ -339,12 +338,9 @@ ipcMain.handle('file:save', async (e, kind, data) => {
 ipcMain.handle('clip:image', async (e, png) => {
   if (editorOf(e)) await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
 });
-// 図形の中身はアプリ内に持ち、クリップボードには目印だけを置く（ほかのアプリに長いデータを貼らないため）
-let copied = { mark: '', json: '' };
+// 独自の形式だけを置くので、ほかのアプリには何も貼り付けられない
 ipcMain.handle('clip:shapes', async (e, json) => {
-  if (!editorOf(e)) return;
-  copied = { mark: SHAPE_MARK + randomUUID(), json };
-  await clipboard.writeText(copied.mark);
+  if (editorOf(e)) await clipboard.write([new ClipboardItem({ [SHAPES]: new Blob([json], { type: SHAPES }) })]);
 });
 async function clipboardImage() {
   for (const item of await clipboard.read()) {
@@ -356,11 +352,11 @@ async function clipboardImage() {
 }
 ipcMain.handle('clip:read', async (e) => {
   if (!editorOf(e)) return null;
-  let text = '';
-  if (await clipboard.has('text/plain')) {
-    text = await clipboard.readText();
-    if (copied.mark && text === copied.mark) return { kind: 'shapes', json: copied.json };
+  if (await clipboard.has(SHAPES)) {
+    const item = (await clipboard.read()).find((i) => i.types.includes(SHAPES));
+    if (item) return { kind: 'shapes', json: await (await item.getType(SHAPES)).text() };
   }
+  const text = await clipboard.has('text/plain') ? await clipboard.readText() : '';
   return await clipboardImage() || (text ? { kind: 'text', text } : null); // 画像と文字の両方があれば画像を優先
 });
 

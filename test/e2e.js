@@ -305,7 +305,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   ok('貼った画像に不透明度・枠線・モザイクが効く');
 
   await key('Control+z'); await key('Control+y'); assert.equal((await shapes()).length, 2);
-  await key('Control+a'); await key('Control+c'); await wait(200); await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 4);
+  await key('Control+a'); await key('Control+c'); await wait(200); assert.deepEqual(await app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((i) => i.types)), ['electron application/osclipboard;format="SauerPaint.Shapes"']); /* 独自の形式だけを置く */ await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 4);
   const im4 = await ed.evaluate(() => snap());
   await key('Control+Shift+S'); await wait(600);
   await ed.evaluate(() => { doc.shapes = []; saved = snap(); });
