@@ -120,6 +120,20 @@ Windowsの表示言語が日本語なら日本語、それ以外なら英語で�
     npm start
     npm test          # 実際に起動して操作するテスト
     npm run package   # dist/ に Windows 版を作る
+    npm run test:package   # 作った Windows 版が起動することを確かめる
+
+### リリース
+
+`package.json` のバージョンに `v` を付けたタグをpushすると、GitHub Actionsがリリースを作ります。バージョンが `0.9.0` なら、タグは `v0.9.0` です。
+
+    npm version 0.9.1 --no-git-tag-version   # package.json と package-lock.json のバージョンを変える
+    git commit -am "Release 0.9.1"
+    git tag v0.9.1
+    git push origin main v0.9.1
+
+テスト、ビルド、起動の確認がすべて成功したときだけ、zipを付けたリリースを公開します。タグとバージョンが違うときは、そこで止まります。`v0.9.1-beta.1` のように `-` を含むタグは、プレリリースになります。
+
+GitHubのActionsの画面で「release」を手動で実行すると、リリースを作らずにビルドだけを試せます。zipは実行結果の画面から7日間ダウンロードできます。
 
 ## 設定の保存先
 

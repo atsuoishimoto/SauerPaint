@@ -1,0 +1,74 @@
+name: release
+
+# v0.9.0 のようなタグをpushすると、zipを付けたリリースを作る。手動で実行したときはビルドだけを試す
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: タグとバージョンが同じか確かめる
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "タグ $env:GITHUB_REF_NAME と package.json のバージョン $version が違います"
+          }
+          "zip=Sauer-Paint-$version-win-x64.zip" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run package
+      - run: npm run test:package
+        timeout-minutes: 3
+      - name: zipにまとめる
+        env:
+          ZIP: ${{ steps.version.outputs.zip }}
+        run: Compress-Archive -Path 'dist/Sauer Paint-win32-x64' -DestinationPath $env:ZIP
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: ${{ steps.version.outputs.zip }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+      - name: リリースを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          options=(--verify-tag --generate-notes --title "Sauer Paint ${TAG#v}")
+          if [[ "$TAG" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$TAG" *.zip "${options[@]}"
