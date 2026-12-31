@@ -7,6 +7,7 @@ const fsSync = require('fs');
 const { randomUUID } = require('crypto');
 const { execFile } = require('child_process');
 const { i18n, tr } = require('./i18n');
+const { homepage } = require('../package.json');
 
 const APP_NAME = 'Sauer Paint';
 const PROJECT_EXT = 'sauerpaint';
@@ -70,6 +71,7 @@ ipcMain.on('settings:import', (e, old) => { // 書けたときだけ true を返
   e.returnValue = !!editorOf(e) && Object.entries(old).filter(([k, v]) => !settings[k] && setSetting(k, v)).length > 0 && writeSettings();
 });
 
+ipcMain.on('github:open', (e) => { if (editorOf(e)) shell.openExternal(homepage); });
 ipcMain.on('i18n', (e) => { e.returnValue = i18n(); });
 
 // ---------- 編集ウィンドウ ----------

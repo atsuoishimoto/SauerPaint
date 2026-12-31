@@ -3,6 +3,9 @@
   "productName": "Sauer Paint",
   "version": "0.9.0",
   "description": "画像に注釈を付けるためのWindowsアプリ",
+  "license": "GPL-2.0-or-later",
+  "author": "atsuoishimoto",
+  "homepage": "https://github.com/atsuoishimoto/SauerPaint",
   "main": "src/main.js",
   "private": true,
   "scripts": {

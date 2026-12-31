@@ -18,6 +18,8 @@
   "redo.key": "やり直す (Ctrl+Y)",
   "home.open": "ファイルを開く",
   "home.about": "画像ファイルをここにドロップするか、Ctrl+V で貼り付けても始められます。",
+  "home.license": "© 2026 atsuoishimoto　ライセンス: GNU GPL バージョン2またはそれ以降（無保証）",
+  "home.github.about": "GitHubのページをブラウザーで開く",
   "recent.files": "最近使ったファイル",
   "recent.dirs": "最近使ったフォルダー",
   "recent.clear": "一覧を消す",

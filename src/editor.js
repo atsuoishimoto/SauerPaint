@@ -1329,7 +1329,7 @@ async function recentMenu(byKey) {
 $('home-recent').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) useRecent(b); });
 
 for (const [id, fn] of Object.entries({
-  'new-window': () => api.newWindow(), open: openFile, 'home-open': openFile, recent: recentMenu, settings: openSettings, undo, redo, save: saveImage,
+  'new-window': () => api.newWindow(), open: openFile, 'home-open': openFile, 'home-github': () => api.openGithub(), recent: recentMenu, settings: openSettings, undo, redo, save: saveImage,
   'save-project': saveProject, copy: copyImage, 'zoom-in': () => setZoom(zoom * 1.25), 'zoom-out': () => setZoom(zoom / 1.25),
   'zoom-100': actual, 'zoom-fit': fitView,
 })) $(id).addEventListener('click', fn);

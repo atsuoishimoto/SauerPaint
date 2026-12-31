@@ -10,6 +10,8 @@ const dir = path.resolve(process.argv[2] || path.join(__dirname, '..', 'dist', '
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sauerpaint-')); // 本物の設定には触らない
   const src = path.join(__dirname, '..', 'src'), files = (d) => fs.readdirSync(d, { recursive: true }).sort();
   assert.deepEqual(files(path.join(dir, 'resources', 'app', 'src')), files(src));
+  assert.match(fs.readFileSync(path.join(dir, 'resources', 'app', 'LICENSE'), 'utf8'), /GNU GENERAL PUBLIC LICENSE\s+Version 2/); // 配布物にもライセンスを入れる
+  for (const f of ['LICENSE', 'LICENSES.chromium.html']) assert.ok(fs.existsSync(path.join(dir, f)), f);
   for (const [lang, title] of [['ja', 'ファイルを開く'], ['en', 'Open a file']]) {
     const app = await _electron.launch({ executablePath: path.join(dir, 'Sauer Paint.exe'), args: [`--lang=${lang}`], env: { ...process.env, SAUERPAINT_HOME: home } });
     const w = await app.firstWindow(), ended = new Promise((r) => app.process().once('exit', r));

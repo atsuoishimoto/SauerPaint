@@ -51,6 +51,9 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await ed.waitForSelector('#home-open');
   await ed.screenshot({ path: `${out}/home.png` });
   assert.equal(await ed.locator('#home-recent button').count(), 0);
+  assert.match(await ed.innerText('#home-about'), /GNU GPL バージョン2またはそれ以降/);
+  await app.evaluate(({ shell }) => { globalThis.links = []; shell.openExternal = async (url) => { links.push(url); }; }); // ブラウザーは開かない
+  await ed.click('#home-github'); await wait(100); assert.deepEqual(await app.evaluate(() => links), ['https://github.com/atsuoishimoto/SauerPaint']);
   // 見本の画像を貼り付けて始める
   const S = await ed.evaluate(() => devicePixelRatio);
   await ed.evaluate(async (s) => {

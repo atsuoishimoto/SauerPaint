@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   onSetting: (cb) => ipc.on('settings:changed', (_e, name, value) => cb(name, value)),
   onRecent: (cb) => ipc.on('recent:changed', () => cb()),
   newWindow: () => ipc.send('window:new'),
+  openGithub: () => ipc.send('github:open'),
   setState: (s) => ipc.send('editor:state', s),
   openFile: (options) => ipc.invoke('file:open', options),
   pathOf: (file) => webUtils.getPathForFile(file),

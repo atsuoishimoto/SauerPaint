@@ -114,6 +114,14 @@ Windowsの表示言語が日本語なら日本語、それ以外なら英語で�
 
 文字列は `src/locales/ja.json` と `src/locales/en.json` にあります。2つのファイルには同じキーを入れてください。
 
+## ライセンス
+
+Copyright (C) 2026 atsuoishimoto
+
+Sauer Paint は自由ソフトウェアです。Free Software Foundation が公開している GNU General Public License のバージョン2、またはそれ以降の任意のバージョンの条件で、再配布と改変ができます(SPDX識別子: `GPL-2.0-or-later`)。無保証です。全文は [LICENSE](LICENSE) にあります。
+
+配布するWindows版には Electron と Chromium が入っています。これらには、それぞれのライセンスが適用されます。内容は、展開したフォルダーの `LICENSE` と `LICENSES.chromium.html` にあります。
+
 ## 開発
 
     npm install

@@ -26,7 +26,8 @@ header svg.down{width:12px;height:12px;margin-left:-1px}
 #stage{flex:1;position:relative;overflow:hidden;background:var(--stage)}
 #view{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #text{position:absolute;margin:0;padding:0;border:0;outline:1px dashed #2f7fd6;outline-offset:3px;background:none;resize:none;overflow:hidden;white-space:pre;user-select:text;font-weight:600;line-height:1.35}
-#home{position:absolute;inset:0;padding:clamp(28px,9vh,96px) clamp(28px,8vw,110px);background:#17324d;color:#fff;overflow:auto}
+#home{position:absolute;inset:0;padding:clamp(28px,9vh,96px) clamp(28px,8vw,110px);background:#17324d;color:#fff;overflow:auto;display:flex;flex-direction:column}
+#home>*{flex:none}
 #home h1{font-size:40px;line-height:1.15;font-weight:600;margin:0 0 32px}
 #home p{color:#c8d3dd;margin:0 0 12px;line-height:1.8}
 .link{padding:0;color:#ffd21f;text-decoration:underline;text-underline-offset:3px;text-align:left}
@@ -39,6 +40,7 @@ header svg.down{width:12px;height:12px;margin-left:-1px}
 #home-recent .link:hover{text-decoration:underline}
 #home-recent small{margin-left:12px;font-size:13px;color:#a9b8c6}
 #home-recent .clear{padding-left:0;grid-column:1/-1;justify-self:start;color:#c8d3dd;font-size:13px;text-decoration:underline}
+#home #home-about{display:flex;flex-wrap:wrap;gap:0 20px;margin:auto 0 0;padding-top:36px;font-size:13px}
 body:not(.empty) #home,.empty .doc,.empty #stage,[hidden]{display:none!important}
 .sw{width:100%;aspect-ratio:1;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.6);background:var(--c)!important}
 .sw[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}

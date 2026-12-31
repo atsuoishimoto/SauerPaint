@@ -18,6 +18,8 @@
   "redo.key": "Redo (Ctrl+Y)",
   "home.open": "Open a file",
   "home.about": "You can also drop an image file here, or paste one with Ctrl+V.",
+  "home.license": "© 2026 atsuoishimoto. License: GNU GPL version 2 or later (no warranty)",
+  "home.github.about": "Open the GitHub page in your browser",
   "recent.files": "Recent files",
   "recent.dirs": "Recent folders",
   "recent.clear": "Clear list",
