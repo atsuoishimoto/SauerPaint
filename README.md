@@ -178,7 +178,7 @@ GitHubのActionsの画面で「release」を手動で実行すると、リリー
 
 ### Homebrewのtap
 
-リリースを公開すると、続けて `cask` ジョブが [homebrew-tap](https://github.com/atsuoishimoto/homebrew-tap) の `Casks/sauer-paint.rb` を新しい版に書き換えます。その前に、公開したzipが公証を受けていることと、`brew install` で入れられることを確かめます。失敗したときはtapを変えません。リリースはそのまま残るので、原因を直してから、このジョブだけを再実行できます。プレリリースのときは動きません。
+リリースを公開すると、続けて `cask` ジョブが [homebrew-tap](https://github.com/atsuoishimoto/homebrew-tap) の `Casks/sauer-paint.rb` を新しい版に書き換えます。その前に、公開したzipが公証を受けていることと、`brew install` で入れられることを確かめます。失敗したときはtapを変えません。リリースはそのまま残ります。鍵などの設定が原因なら、直してからこのジョブだけを再実行できます。`build/cask.sh` を直したときは、次のリリースから反映されます。プレリリースのときは動きません。
 
 caskの内容を変えるときは、tapではなく `build/cask.sh` を直します。
 

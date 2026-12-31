@@ -62,6 +62,6 @@ cat "$tap/Casks/sauer-paint.rb"
 brew install --cask "$cask"
 test "$(defaults read "/Applications/Sauer Paint.app/Contents/Info" CFBundleShortVersionString)" = "$version"
 brew style --cask "$cask"
-if [ "$mode" != --local ]; then brew audit --cask "$cask"; fi
+brew audit --cask "$cask"
 brew uninstall --cask --zap "$cask"
 test ! -e "/Applications/Sauer Paint.app"
