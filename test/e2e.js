@@ -565,7 +565,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   ok('画面側のエラーなし');
   for (const w of [1132, 1032]) { // 上部の表示を切り替える手前の幅
     await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows().forEach((b) => b.setContentSize(w, 672)), w); await wait(200);
-    assert.ok(await ed.evaluate(() => { const h = document.querySelector('header'); return h.scrollWidth <= h.clientWidth; }), `上部のボタンがはみ出す ${w}`);
+    const [need, has] = await ed.evaluate(() => { const h = document.querySelector('header'); return [h.scrollWidth, h.clientWidth]; }); assert.ok(need <= has, `上部のボタンがはみ出す ${w}: ${need} > ${has}`);
   }
   for (const h of [672, 480]) { // 小さい画面でもレイヤー欄が見える
     await app.evaluate(({ BrowserWindow }, h) => BrowserWindow.getAllWindows().forEach((w) => w.setContentSize(900, h)), h); await wait(200);

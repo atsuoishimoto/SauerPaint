@@ -116,3 +116,6 @@ dialog .line.short{grid-template-columns:130px 1fr}
 @media(max-width:1130px){#new-window span{display:none}}
 @media(max-width:1030px){header{gap:2px;padding-inline:8px}header button{padding-inline:6px;gap:4px;font-size:13px}header svg{width:16px;height:16px}}
 html.mac .win-only,html:not(.mac) .mac-only{display:none}
+/* Mac の標準の文字は幅が広いので、上部のボタンを少し小さくする */
+html.mac header button{font-size:13px;padding-inline:8px}
+@media(max-width:1030px){html.mac header button{font-size:12px;padding-inline:5px}}
