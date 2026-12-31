@@ -357,6 +357,42 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await ed.evaluate(() => { style.by.text = {}; });
   ok('文字のフォント・太字・斜体を変えられる');
 
+  // ---------- 吹き出し ----------
+  await ed.evaluate(() => { change(() => { doc.shapes = []; }); style.color = '#ff0000'; style.width = 4; style.size = 20 * devicePixelRatio; });
+  { const undos = await ed.evaluate(() => undoStack.length);
+    await key('s'); await dragTo(100, 60, 260, 120); await wait(60);
+    await ed.keyboard.insertText('ここを押してください。次にOK'); await ed.screenshot({ path: `${out}/balloon-edit.png` });
+    // 入力欄と描いた結果で、折り返す位置がそろう
+    const rows = (text) => ed.evaluate((text) => { ta.value = text; layoutText(); const h = ta.style.height; ta.style.height = '0'; const n = Math.round((ta.scrollHeight) / (editing.style.size * zoom * LINE_H)); ta.style.height = h; return [n, balloonBody({ ...editing.style, text }).lines.length]; }, text);
+    for (const t of ['ここを押してください。次にOK', 'Press the OK button to continue, then wait', '「設定」を開き、（詳細）の「チェック」を外します。', 'averyveryverylongwordwithoutspaces', 'あ\n\nい']) { const [a, b] = await rows(t); assert.equal(a, b, t); }
+    await rows('ここを押してください。次にOK'); await key('Escape');
+    let q = (await shapes())[0]; assert.deepEqual([q.type, q.text, q.color, q.bg, q.border], ['balloon', 'ここを押してください。次にOK', '#000000', '#ffffff', '#ff0000']);
+    assert.ok(await ed.evaluate(() => { const s = doc.shapes[0], b = bounds(s); return b.h > s.h && s.tip[1] >= b.y + b.h + s.size - 1; })); // 本体が広がっても、しっぽは隠れない
+    assert.equal(await ed.evaluate(() => undoStack.length), undos + 1); // 描くことと入力で1回
+    assert.deepEqual(await ed.evaluate(() => cleanShape(doc.shapes[0])), q);
+    // しっぽの先を動かす。本体は動かない
+    await dragTo(q.tip[0] / S, q.tip[1] / S, 180, 250); let r = (await shapes())[0]; near(r.tip[0], 180 * S); near(r.tip[1], 250 * S); assert.deepEqual([r.x, r.y, r.w, r.h], [q.x, q.y, q.w, q.h]);
+    same(await color(180, 150), [255, 255, 255]); same(await color(180, 200), [255, 255, 255]); same(await color(130, 200), BLUE);
+    await ed.screenshot({ path: `${out}/balloon.png` });
+    // 本体の変形では先は動かず、移動では一緒に動く
+    await key('v'); await click(180, 200); assert.equal(await ed.evaluate(() => sel.size), 1); // しっぽもつかめる
+    const e = await ed.evaluate((s) => { const b = bounds(doc.shapes[0]); return [(b.x + b.w) / s, (b.y + b.h / 2) / s]; }, S);
+    await dragTo(...e, e[0] + 40, e[1]); r = (await shapes())[0]; near(r.w, 200 * S); near(r.tip[0], 180 * S);
+    await dragTo(180, 200, 190, 190); r = (await shapes())[0]; near(r.x, 110 * S); near(r.tip[0], 190 * S); near(r.tip[1], 240 * S);
+    for (const [x, y] of [[20, 90], [420, 90], [200, 20]]) { await ed.evaluate(([x, y]) => change(() => { doc.shapes[0].tip = [x, y]; }), [x * S, y * S]); const b = await ed.evaluate(() => bounds(doc.shapes[0])); same(await color((x * S + Math.min(Math.max(x * S, b.x), b.x + b.w)) / 2 / S, (y * S + Math.min(Math.max(y * S, b.y), b.y + b.h)) / 2 / S), [255, 255, 255]); }
+    // 長い文字は下に広がり、縮めても文字は切れない
+    const h0 = await ed.evaluate(() => bounds(doc.shapes[0]).h);
+    await ed.mouse.dblclick(...await pt(200, 80)); await wait(60); await key('ControlOrMeta+a'); await ed.keyboard.insertText('長い文字を入れる。'.repeat(8)); await key('Escape');
+    assert.ok(await ed.evaluate(() => bounds(doc.shapes[0]).h) > h0); assert.equal((await shapes()).length, 1);
+    // 背景と枠線を両方なしにはできない
+    await ed.click('[data-target=border]'); await ed.click('.sw.none'); await ed.click('[data-target=bg]'); await ed.click('.sw.none');
+    r = (await shapes())[0]; assert.deepEqual([r.bg, r.border], ['#ffffff', null]);
+    // 文字を消しても吹き出しは残る
+    await ed.mouse.dblclick(...await pt(200, 80)); await wait(60); await key('ControlOrMeta+a'); await key('Delete'); await key('Escape'); assert.equal((await shapes())[0].text, '');
+    await ed.evaluate(() => { style.by.balloon = {}; style.size = 20; });
+  }
+  ok('吹き出しを描いて文字を入れ、しっぽの向きと大きさを変えられる');
+
   // ---------- 色ボタンと、四角の枠線・背景 ----------
   await ed.evaluate(() => { change(() => { doc.shapes = []; }); style.by.rect = {}; window.picks = 0; HTMLInputElement.prototype.showPicker = () => { window.picks++; }; });
   await key('r'); await dragTo(100, 200, 200, 280);

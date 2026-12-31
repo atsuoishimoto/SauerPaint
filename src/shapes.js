@@ -4,12 +4,13 @@
 //   四角   rect はさらに                    : border, bg（なしは null。両方なしにはしない）, radius。width は枠線の太さ
 //   画像   image  : x, y, w, h, src（assets の id）, border, borderWidth, radius
 //   文字   text                            : x, y, text, size, font（標準は空文字）, bold, italic, bg, border（なしは null）, borderWidth, radius
+//   吹き出し balloon : x, y, w, h（本体）, tip [x, y]（しっぽの先）, text（空でもよい）, size, font, bold, italic, bg, border（両方なしにはしない）, radius。color は文字の色、width は枠線の太さ
 //   点列   line / arrow / pen / marker     : pts [[x, y], ...]
 //   曲線   bezier : nodes [{ x, y, ix, iy, ox, oy }], closed（i は入る側、o は出る側の制御点）
 const FONT = '"Yu Gothic UI", "Meiryo", "Hiragino Sans", sans-serif';
-const BOX = ['rect', 'ellipse', 'mosaic', 'image'], POINTS = ['line', 'arrow', 'pen', 'marker'];
+const BOX = ['rect', 'ellipse', 'mosaic', 'image', 'balloon'], POINTS = ['line', 'arrow', 'pen', 'marker'];
 const HEADED = ['line', 'arrow', 'bezier'], FILLABLE = ['ellipse', 'bezier'];
-const solid = (s) => (s.type === 'rect' ? !!s.bg : s.fill); // 内側もクリックできる図形か
+const solid = (s) => (s.type === 'rect' ? !!s.bg : s.type === 'balloon' || s.fill); // 内側もクリックできる図形か
 const HEADS = ['none', 'triangle', 'open', 'diamond', 'circle', 'bar'].map((v) => [v, tr(`head.${v}`)]);
 const LINE_H = 1.35;
 const assets = new Map(); // 貼り付けた画像の中身。id -> canvas。取り消し履歴を軽くするため図形とは別に持つ
@@ -23,6 +24,65 @@ function textSize(s) {
   measure.font = fontOf(s);
   const lines = s.text.split('\n');
   return { w: Math.max(s.size * 0.5, ...lines.map((l) => measure.measureText(l).width)), h: lines.length * s.size * LINE_H };
+}
+
+// ---------- 吹き出し ----------
+
+// 行を分けてよい単位。入力欄（CSS の line-break: strict）と同じ位置で折り返すよう、行頭と行末に置けない文字は隣とまとめる
+const CJK = '\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\u3000-\\u303f\\uff00-\\uffef';
+const NO_END = '\\p{Ps}\\p{Pi}'; // 行末に置けない、始めのかっこ
+// 行頭に置けない、終わりのかっこ、句読点、長音、くり返し記号、小さいかな
+const NO_START = '\\p{Pe}\\p{Pf}\\u3001\\u3002\\uff0c\\uff0e\\u30fb\\uff1a\\uff1b\\uff1f\\uff01\\u2026\\u30fc\\u3005\\u3041\\u3043\\u3045\\u3047\\u3049\\u3063\\u3083\\u3085\\u3087\\u308e\\u30a1\\u30a3\\u30a5\\u30a7\\u30a9\\u30c3\\u30e3\\u30e5\\u30e7\\u30ee\\u30f5\\u30f6';
+const CHUNK = new RegExp(`\\s+|[${NO_END}]*(?:[^\\s${CJK}]+|[${CJK}]|$)[${NO_START}]*`, 'gu');
+const wrapped = new Map(); // 描くたびに測り直さないよう、折り返した結果を覚える
+function balloonLines(s, max) {
+  const key = JSON.stringify([fontOf(s), max, s.text]);
+  if (wrapped.has(key)) return wrapped.get(key);
+  measure.font = fontOf(s);
+  const over = (t) => measure.measureText(t.trimEnd()).width > max + 0.01;
+  const lines = s.text.split('\n').flatMap((line) => {
+    const out = [];
+    let now = '';
+    for (const [chunk] of line.matchAll(CHUNK)) {
+      if (!over(now + chunk)) { now += chunk; continue; }
+      if (now) out.push(now.trimEnd());
+      now = '';
+      for (const ch of over(chunk) ? chunk : [chunk]) { if (now && over(now + ch)) { out.push(now); now = ''; } now += ch; }
+    }
+    return [...out, now.trimEnd()];
+  });
+  if (wrapped.size > 200) wrapped.clear();
+  wrapped.set(key, lines);
+  return lines;
+}
+// 本体の範囲と、折り返した文字。文字が入りきらなければ、本体を下に広げる
+function balloonBody(s) {
+  const pad = s.width / 2 + Math.max(s.size * 0.3, Math.min(s.radius, s.w / 2, s.h / 2) * 0.3);
+  if (!s.text) return { x: s.x, y: s.y, w: s.w, h: s.h, pad, lines: [''] };
+  const w = Math.max(s.w, s.size * 1.2 + pad * 2), lines = balloonLines(s, w - pad * 2);
+  return { x: s.x, y: s.y, w, h: Math.max(s.h, lines.length * s.size * LINE_H + pad * 2), pad, lines };
+}
+// 本体としっぽをひと続きの輪郭にする。しっぽは、先端がいちばん離れている辺から出す
+function traceBalloon(c, s) {
+  const { x, y, w, h } = balloonBody(s), [tx, ty] = s.tip, X = x + w, Y = y + h;
+  const out = { top: y - ty, right: tx - X, bottom: ty - Y, left: x - tx };
+  const side = Object.keys(out).reduce((a, b) => (out[b] > out[a] ? b : a)), tail = out[side] > 0;
+  const flat = side === 'top' || side === 'bottom', len = flat ? w : h;
+  const half = Math.min(len / 2, Math.max(s.size * 0.7, Math.min(w, h) * 0.3)) / 2;
+  const r = Math.min(s.radius, w / 2, h / 2, tail ? len / 2 - half : Infinity);
+  const start = flat ? x : y, mid = Math.min(Math.max(flat ? tx : ty, start + r + half), start + len - r - half);
+  const corners = [['top', x, y, X, y], ['right', X, y, X, Y], ['bottom', X, Y, x, Y], ['left', x, Y, x, y]];
+  c.beginPath();
+  c.moveTo(x + r, y);
+  for (const [name, ax, ay, bx, by] of corners) {
+    if (tail && name === side) {
+      const d = Math.sign(bx - ax || by - ay) * half;
+      if (flat) { c.lineTo(mid - d, ay); c.lineTo(tx, ty); c.lineTo(mid + d, ay); } else { c.lineTo(ax, mid - d); c.lineTo(tx, ty); c.lineTo(ax, mid + d); }
+    }
+    const next = { top: [X, Y], right: [x, Y], bottom: [x, y], left: [X, y] }[name];
+    c.arcTo(bx, by, ...next, r);
+  }
+  c.closePath();
 }
 
 // ---------- 曲線 ----------
@@ -124,6 +184,7 @@ function bounds(s) {
     const t = textSize(s), p = textPad(s);
     return { x: s.x - p.x, y: s.y - p.y, w: t.w + p.x * 2, h: t.h + p.y * 2 };
   }
+  if (s.type === 'balloon') { const { x, y, w, h } = balloonBody(s); return { x, y, w, h }; } // しっぽは含めない
   if (!s.pts && !s.nodes) return { x: s.x, y: s.y, w: s.w, h: s.h };
   const pts = s.pts || samplePath(s), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const x = Math.min(...xs), y = Math.min(...ys);
@@ -133,7 +194,7 @@ function bounds(s) {
 function moveShape(s, dx, dy) {
   if (s.pts) s.pts = s.pts.map(([x, y]) => [x + dx, y + dy]);
   else if (s.nodes) s.nodes = s.nodes.map((n) => ({ x: n.x + dx, y: n.y + dy, ix: n.ix + dx, iy: n.iy + dy, ox: n.ox + dx, oy: n.oy + dy }));
-  else { s.x += dx; s.y += dy; }
+  else { s.x += dx; s.y += dy; if (s.tip) s.tip = [s.tip[0] + dx, s.tip[1] + dy]; }
 }
 
 // orig を、外枠 a が b になるように変形して s に書き込む
@@ -142,6 +203,11 @@ function fitShape(s, orig, a, b) {
   if (s.pts) s.pts = orig.pts.map(([x, y]) => [b.x + (x - a.x) * kx, b.y + (y - a.y) * ky]);
   else if (s.type === 'text') { s.size = Math.max(6, orig.size * ky); const p = textPad(s); s.x = b.x + p.x; s.y = b.y + p.y; }
   else Object.assign(s, b);
+  if (s.type === 'balloon') { // しっぽの先は動かさない。文字が入る大きさより縮めたときは、動かしていない側の辺を保つ
+    const now = balloonBody(s);
+    if (b.x !== a.x) s.x = b.x + b.w - now.w;
+    if (b.y !== a.y) s.y = b.y + b.h - now.h;
+  }
 }
 
 function segDist(px, py, [ax, ay], [bx, by]) {
@@ -160,6 +226,11 @@ function hitShape(s, x, y, tol) {
     const r = tol + (s.type === 'marker' ? s.width * 2 : s.width / 2);
     if (s.pts.length === 1) return Math.hypot(x - s.pts[0][0], y - s.pts[0][1]) <= r;
     return s.pts.some((p, i) => i && segDist(x, y, s.pts[i - 1], p) <= r);
+  }
+  if (s.type === 'balloon') {
+    traceBalloon(measure, s);
+    measure.lineWidth = s.width + tol * 2; measure.lineJoin = 'round';
+    return measure.isPointInPath(x, y) || measure.isPointInStroke(x, y);
   }
   const b = bounds(s), t = tol + (s.type === 'rect' || s.type === 'ellipse' ? s.width / 2 : 0);
   if (x < b.x - t || y < b.y - t || x > b.x + b.w + t || y > b.y + b.h + t) return false;
@@ -263,7 +334,7 @@ function drawLayers(c, doc, base, { extra, skip } = {}) {
 
 function drawShape(c, s, base, under, ground) {
   const alpha = s.type === 'mosaic' ? 1 : (s.opacity ?? 100) / 100;
-  if (alpha < 1 && (HEADED.includes(s.type) || (s.type === 'text' && (s.bg || s.border)) || (s.type === 'image' && s.border) || (s.type === 'rect' && s.bg && s.border))) {
+  if (alpha < 1 && (HEADED.includes(s.type) || s.type === 'balloon' || (s.type === 'text' && (s.bg || s.border)) || (s.type === 'image' && s.border) || (s.type === 'rect' && s.bg && s.border))) {
     return grouped(c, alpha, false, (g) => drawShape(g, { ...s, opacity: 100 }, base));
   }
   c.save();
@@ -295,6 +366,13 @@ function drawShape(c, s, base, under, ground) {
     c.drawImage(assets.get(s.src), s.x, s.y, s.w, s.h);
     c.restore();
     if (s.border) { box(); c.strokeStyle = s.border; c.lineWidth = s.borderWidth; c.lineJoin = 'miter'; c.stroke(); }
+  } else if (s.type === 'balloon') {
+    const b = balloonBody(s), top = b.y + (b.h - b.lines.length * s.size * LINE_H) / 2;
+    traceBalloon(c, s);
+    if (s.bg) { c.fillStyle = s.bg; c.fill(); }
+    if (s.border) { c.strokeStyle = s.border; c.stroke(); }
+    c.fillStyle = s.color; c.font = fontOf(s); c.textBaseline = 'middle'; c.textAlign = 'center';
+    b.lines.forEach((l, i) => c.fillText(l, b.x + b.w / 2, top + (i + 0.5) * s.size * LINE_H));
   } else if (s.type === 'text') {
     if (s.bg || s.border) {
       const b = bounds(s);
@@ -329,7 +407,7 @@ function cleanShape(s) {
   const num = (v, d) => (Number.isFinite(v) ? v : d);
   const out = {
     type: s.type, color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : '#e5262b',
-    width: Math.min(60, Math.max(1, num(s.width, 4))), fill: !!s.fill && !['line', 'arrow', 'text', 'rect'].includes(s.type), opacity: Math.min(100, Math.max(5, num(s.opacity, 100))),
+    width: Math.min(60, Math.max(1, num(s.width, 4))), fill: !!s.fill && !['line', 'arrow', 'text', 'rect', 'balloon'].includes(s.type), opacity: Math.min(100, Math.max(5, num(s.opacity, 100))),
   };
   if (typeof s.layer === 'string') out.layer = s.layer;
   if (HEADED.includes(s.type)) {
@@ -352,9 +430,11 @@ function cleanShape(s) {
   }
   out.x = num(s.x, 0); out.y = num(s.y, 0);
   const hex = (v) => (/^#[0-9a-f]{6}$/i.test(v) ? v : null);
-  if (s.type === 'text') {
+  if (s.type === 'text' || s.type === 'balloon') {
     out.text = String(s.text ?? ''); out.size = Math.min(1000, Math.max(6, num(s.size, 28)));
     out.font = cleanFont(s.font); out.bold = s.bold !== false; out.italic = !!s.italic;
+  }
+  if (s.type === 'text') {
     out.bg = hex(s.bg); out.border = hex(s.border);
     out.borderWidth = Math.min(24, Math.max(1, num(s.borderWidth, 2))); out.radius = Math.min(500, Math.max(0, num(s.radius, 0)));
     return out.text ? out : null;
@@ -371,7 +451,12 @@ function cleanShape(s) {
     out.border = old ? (s.fill ? null : out.color) : hex(s.border);
     if (!out.bg && !out.border) out.border = out.color;
   }
-  if (s.type === 'rect' || s.type === 'image') out.radius = Math.min(500, Math.max(0, num(s.radius, 0)));
+  if (s.type === 'balloon') {
+    out.tip = [num(s.tip?.[0], out.x + out.w / 4), num(s.tip?.[1], out.y + out.h * 1.5)];
+    out.bg = hex(s.bg); out.border = hex(s.border);
+    if (!out.bg && !out.border) out.border = out.color;
+  }
+  if (['rect', 'image', 'balloon'].includes(s.type)) out.radius = Math.min(500, Math.max(0, num(s.radius, 0)));
   return out;
 }
 
