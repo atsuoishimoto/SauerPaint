@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.workflow }}-${{ github.ref }} # release.yml から呼ばれたときは別に数える
   cancel-in-progress: true
 
 jobs:
