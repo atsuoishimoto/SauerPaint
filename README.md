@@ -1,6 +1,6 @@
 # Sauer Paint 0.9.0（試作版）
 
-Windows 10 / 11（64ビット）用の画像加工アプリです。スクリーンショットなどの画像に、図形や文字を描き込めます。
+Windows 10 / 11（64ビット）と Mac 用の画像加工アプリです。スクリーンショットなどの画像に、図形や文字を描き込めます。
 
 ## 使い方
 
@@ -8,6 +8,8 @@ Windows 10 / 11（64ビット）用の画像加工アプリです。スクリー
    署名がないため「WindowsによってPCが保護されました」と出ることがあります。
 2. 「ファイルを開く」で画像を選ぶか、画像をドロップするか、`Ctrl + V` で貼り付けます。
 3. 描き込んで `Ctrl + Shift + C` でコピー、`Ctrl + S` で保存します。
+
+Mac での始め方と違いは「[Mac で使う](#mac-で使う)」にあります。
 
 もう一度起動すると、新しいウィンドウが開きます。色ボタンの色と欄の幅は、すべてのウィンドウで共通です。
 タスクバーのアイコンの右クリックから、次の操作もできます。同じメニューの「Sauer Paint」を選ぶと、新しいウィンドウが開きます。
@@ -108,9 +110,27 @@ Windows 10 / 11（64ビット）用の画像加工アプリです。スクリー
 編集データ（`.sauerpaint`）には、切り抜く前・モザイクをかける前の元画像が入っています。
 人に渡すときは PNG か JPEG で保存してください。
 
+## Mac で使う
+
+Mac版は、実機での確認が済んでいない試作です。
+
+1. zip を展開します。Apple シリコンの Mac は `mac-arm64`、Intel の Mac は `mac-x64` です。
+2. `Sauer Paint.app` を「アプリケーション」フォルダーに移して開きます。
+   Apple の公証を受けていないため、最初は開けません。「システム設定」の「プライバシーとセキュリティ」を開き、「このまま開く」を選んでください。
+3. スクリーンショットを撮るときは、「システム設定」の「プライバシーとセキュリティ」の「画面収録」で Sauer Paint をオンにし、起動し直してください。
+   新しい版に替えると、もう一度許可が必要になることがあります。
+
+Windows版との違いは次のとおりです。
+
+- キーは `Ctrl` の代わりに `Command`、`Alt` の代わりに `Option` を使います。やり直しは `Shift + Command + Z` です。
+- 「クリップボードから作成」とスクリーンショットは、メニューバーのアイコン、「ファイル」メニュー、Dock のアイコンの右クリックから選びます。
+- ウィンドウをすべて閉じても終了しません。終了は `Command + Q` です。
+- 画像ファイルを右クリックした「このアプリケーションで開く」の候補には、設定をしなくても出ます。
+- ウィンドウを専用の画面に広げるフルスクリーンには対応していません。
+
 ## 表示言語
 
-Windowsの表示言語が日本語なら日本語、それ以外なら英語で表示します。`npm start -- --lang=en` のように `--lang` を付けて起動すると、表示言語を指定できます。
+Windows や macOS の表示言語が日本語なら日本語、それ以外なら英語で表示します。`npm start -- --lang=en` のように `--lang` を付けて起動すると、表示言語を指定できます。
 
 文字列は `src/locales/ja.json` と `src/locales/en.json` にあります。2つのファイルには同じキーを入れてください。
 
@@ -120,7 +140,7 @@ Copyright (C) 2026 atsuoishimoto
 
 Sauer Paint は自由ソフトウェアです。Free Software Foundation が公開している GNU General Public License のバージョン2、またはそれ以降の任意のバージョンの条件で、再配布と改変ができます(SPDX識別子: `GPL-2.0-or-later`)。無保証です。全文は [LICENSE](LICENSE) にあります。
 
-配布するWindows版には Electron と Chromium が入っています。これらには、それぞれのライセンスが適用されます。内容は、展開したフォルダーの `LICENSE` と `LICENSES.chromium.html` にあります。
+配布するWindows版とMac版には Electron と Chromium が入っています。これらには、それぞれのライセンスが適用されます。内容は、展開したフォルダーの `LICENSE` と `LICENSES.chromium.html` にあります。
 
 ## 開発
 
@@ -128,7 +148,12 @@ Sauer Paint は自由ソフトウェアです。Free Software Foundation が公�
     npm start
     npm test          # 実際に起動して操作するテスト
     npm run package   # dist/ に Windows 版を作る
-    npm run test:package   # 作った Windows 版が起動することを確かめる
+    npm run test:package   # 作った版が起動することを確かめる
+
+Mac では次も使います。
+
+    npm run test:mac       # Mac だけにある動作のテスト
+    npm run package:mac    # dist/ に Mac 版(Apple シリコン用と Intel 用)を作る
 
 ### リリース
 
@@ -149,3 +174,5 @@ Windowsでは、設定とキャッシュを別のフォルダーに置きます�
 
 - 設定: `%APPDATA%\Sauer Paint`（`settings.json` に色や線の太さ、欄の幅。`recent.json` に最近使った項目）
 - キャッシュ: `%TEMP%\Sauer Paint`（アプリを終了していれば、消しても作り直されます）
+
+Macでは、設定は `~/Library/Application Support/Sauer Paint`、キャッシュは `~/Library/Caches/Sauer Paint` です。

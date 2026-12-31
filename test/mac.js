@@ -16,7 +16,7 @@ const ok = (name) => console.log(`ok ${++n} ${name}`);
   const added = async (fn) => { const [w] = await Promise.all([app.waitForEvent('window'), fn()]); await ready(w); return w; };
   const ed = await app.firstWindow(); await ready(ed);
   const menu = (...labels) => app.evaluate(({ Menu }, labels) => { let items = Menu.getApplicationMenu().items, item; for (const l of labels) { item = items.find((x) => x.label === l); if (!item) throw new Error(`${l}: ${items.map((x) => x.label)}`); items = item.submenu?.items; } item.click(); }, labels);
-  const front = async (w) => { await (await app.browserWindow(w)).evaluate((b) => { require('electron').app.focus({ steal: true }); b.focus(); }); await wait(300); };
+  const front = async (w) => { await app.evaluate(({ app }) => app.focus({ steal: true })); await (await app.browserWindow(w)).evaluate((b) => b.focus()); await wait(300); };
 
   assert.equal(await ed.getAttribute('#save', 'title'), '⌘S'); assert.equal(await ed.getAttribute('#copy', 'title'), '⇧⌘C');
   assert.match(await ed.getAttribute('#redo', 'title'), /⇧⌘Z/);
