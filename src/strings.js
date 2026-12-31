@@ -6,6 +6,8 @@ function tr(key, vars = {}) {
   return STRINGS[key].replace(/\{(\w+)\}/g, (all, name) => vars[name] ?? all);
 }
 document.documentElement.lang = LANG;
+const MAC = api.mac;
+document.documentElement.classList.toggle('mac', MAC);
 for (const e of document.querySelectorAll('[data-t]')) e.textContent = tr(e.dataset.t);
 for (const e of document.querySelectorAll('[data-t-title]')) e.title = tr(e.dataset.tTitle);
 for (const e of document.querySelectorAll('[data-t-label]')) e.setAttribute('aria-label', tr(e.dataset.tLabel));

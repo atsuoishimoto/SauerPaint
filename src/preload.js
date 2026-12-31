@@ -1,6 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer: ipc, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  mac: process.platform === 'darwin',
   i18n: ipc.sendSync('i18n'),
   settings: () => ipc.sendSync('settings:get'),
   saveSetting: (name, value) => ipc.send('settings:set', name, value),
@@ -21,6 +22,10 @@ contextBridge.exposeInMainWorld('api', {
   openWith: (action) => ipc.invoke('openwith', action),
   shortcuts: () => ipc.invoke('shortcut:state'),
   addShortcut: (kind) => ipc.invoke('shortcut:add', kind),
+  screenAllowed: () => ipc.invoke('screen:state'),
+  openScreenSettings: () => ipc.send('screen:settings'),
+  onCommand: (cb) => ipc.on('command', (_e, name) => cb(name)),
+  edit: (name) => ipc.send('edit', name),
   save: (kind, data) => ipc.invoke('file:save', kind, data),
   copyImage: (png) => ipc.invoke('clip:image', png),
   copyShapes: (json) => ipc.invoke('clip:shapes', json),
