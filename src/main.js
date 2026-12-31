@@ -10,7 +10,8 @@ const { homepage } = require('../package.json');
 
 const APP_NAME = 'Sauer Paint';
 const PROJECT_EXT = 'sauerpaint';
-const SHAPES = 'electron application/osclipboard;format="SauerPaint.Shapes"'; // 図形をコピーするときの、独自のクリップボード形式
+// 図形をコピーするときの、独自のクリップボード形式。図形のデータの形を変えて前の版と合わなくなったら、末尾の番号を上げる。番号が違うものは貼り付けない
+const SHAPES = 'electron application/osclipboard;format="SauerPaint.Shapes.v1"';
 const webPreferences = { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: false };
 
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'];

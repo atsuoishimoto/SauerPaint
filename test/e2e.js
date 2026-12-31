@@ -305,7 +305,12 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   ok('貼った画像に不透明度・枠線・モザイクが効く');
 
   await key('Control+z'); await key('Control+y'); assert.equal((await shapes()).length, 2);
-  await key('Control+a'); await key('Control+c'); await wait(200); assert.deepEqual(await app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((i) => i.types)), ['electron application/osclipboard;format="SauerPaint.Shapes"']); /* 独自の形式だけを置く */ await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 4);
+  await key('Control+a'); await key('Control+c'); await wait(200); assert.deepEqual(await app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((i) => i.types)), ['electron application/osclipboard;format="SauerPaint.Shapes.v1"']); /* 独自の形式だけを置く */ await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 4);
+  { // 形式の版が違うものは貼り付けない
+    const putShapes = (v) => app.evaluate(async ({ clipboard, ClipboardItem }, v) => { const f = `electron application/osclipboard;format="SauerPaint.Shapes.${v}"`; await clipboard.write([new ClipboardItem({ [f]: new Blob(['{"shapes":[{"type":"rect","x":1,"y":1,"w":9,"h":9}]}'], { type: f }) })]); }, v);
+    await putShapes('v2'); await key('Control+v'); await ed.waitForFunction(() => $('msg').textContent === tr('clip.nothing')); assert.equal((await shapes()).length, 4);
+    await putShapes('v1'); await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 5); await key('Control+z'); assert.equal((await shapes()).length, 4);
+  }
   const im4 = await ed.evaluate(() => snap());
   await key('Control+Shift+S'); await wait(600);
   await ed.evaluate(() => { doc.shapes = []; saved = snap(); });
@@ -700,11 +705,15 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   assert.deepEqual(errors, []);
   ok('一覧を消せる');
 
+  await ed.evaluate(async () => { const c = document.createElement('canvas'); c.width = 30; c.height = 20; await placeImage(await new Promise((r) => c.toBlob(r))); await copySelected(); });
   await answerClose('close'); await app.close();
   app = await launch(at('右 クリック.png')); ed = await app.firstWindow(); watch(ed);
   await ed.waitForFunction(() => typeof openPending === 'function' && base); assert.deepEqual(await ed.evaluate(() => [base.width, base.height]), sizeOf(at('two.png')));
   assert.deepEqual(errors, []);
   ok('右クリックなどで渡されたファイルを、起動時に開ける');
+  await ed.evaluate(() => paste()); await ed.waitForFunction(() => doc.shapes.length === 1);
+  assert.deepEqual(await ed.evaluate(() => { const s = doc.shapes[0], a = assets.get(s.src); return [s.type, a.width, a.height]; }), ['image', 30, 20]);
+  await answerClose('close'); ok('コピーした図形を、終了して起動し直した後も貼り付けられる');
 
   // 起動していないときに画像なしで「クリップボードから作成」を選ぶと、知らせたあと終了する
   await app.evaluate(({ clipboard }) => clipboard.writeText('文字だけ')); await app.close();
