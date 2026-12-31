@@ -8,7 +8,7 @@ Sauer Paint は、スクリーンショットなどの画像に図形や文字�
 
 前提とする環境は次のとおりです。
 
-- 対応する OS は、64 ビット版の Windows 10 と Windows 11、および Electron が対応する macOS です。Mac は Apple シリコンと Intel の両方に対応します。
+- 対応する OS は、64 ビット版の Windows 10 と Windows 11、および Electron が対応する macOS です。Mac は Apple シリコンだけに対応し、Intel の Mac には対応しません。
 - この文書で Windows の機能として説明しているもののうち、Mac で異なる点は 12 章にまとめます。
 - 実行基盤は Electron です。実行時に使う npm パッケージはありません。
 - ソースは JavaScript、HTML、CSS で書き、変換やバンドルの工程を設けません。
@@ -333,6 +333,8 @@ GitHub Actions のワークフローは 2 つです。
 - `release.yml`: `v` で始まるタグの push で、テスト、ビルド、Mac 版の署名と公証、起動の確認を行い、すべて成功した場合に Windows 版と Mac 版の zip を付けたリリースを公開します。タグと `package.json` のバージョンが異なる場合は停止します。手動で実行した場合は、リリースを作りません。
 
 Windows 版の実行ファイルには署名がありません。そのため、初回の起動時に Windows の警告が表示されることがあります。
+
+リリースを公開したあと、`cask` ジョブが `build/cask.sh` で Homebrew の cask を作り、`atsuoishimoto/homebrew-tap` に push します。公開した zip の公証と、`brew install` で入ることを確かめてから push するため、開けない版は配りません。リリースとは別のジョブなので、失敗してもリリースには影響しません。ふだんのテストでも、その場で作った zip を cask で入れて、定義の誤りを早く見つけます。
 
 ## 16. 現在の制限
 

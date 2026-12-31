@@ -111,16 +111,12 @@ jobs:
         run: build/notarize-mac.sh
         timeout-minutes: 45
       - name: 起動と撮影を確かめる
-        run: |
-          npm run test:package -- "dist/Sauer Paint-darwin-arm64"
-          npm run test:package -- "dist/Sauer Paint-darwin-x64"
+        run: npm run test:package
         timeout-minutes: 5
       - name: zipにまとめる
         run: |
           version=$(node -p "require('./package.json').version")
-          for arch in arm64 x64; do
-            ditto -c -k --keepParent "dist/Sauer Paint-darwin-$arch" "Sauer-Paint-$version-mac-$arch.zip"
-          done
+          ditto -c -k --keepParent "dist/Sauer Paint-darwin-arm64" "Sauer-Paint-$version-mac-arm64.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: package-mac
@@ -153,3 +149,45 @@ jobs:
           options=(--verify-tag --generate-notes --title "Sauer Paint ${TAG#v}")
           if [[ "$TAG" == *-* ]]; then options+=(--prerelease); fi
           gh release create "$TAG" *.zip "${options[@]}"
+
+  # Homebrew の tap を新しい版にする。リリースを公開したあとに動くので、ここで失敗してもリリースは残る。
+  # 鍵の登録のしかたは README.md にある
+  cask:
+    if: github.event_name == 'push' && !contains(github.ref_name, '-')
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      HAS_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY != '' }}
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::warning::HOMEBREW_TAP_DEPLOY_KEY がないため、Homebrew の tap は更新しません"
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@v7
+      - name: caskを作り、入れて確かめる
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release download "$TAG" --pattern '*-mac-arm64.zip'
+          version=${TAG#v}
+          build/cask.sh "$version" "Sauer-Paint-$version-mac-arm64.zip"
+      - name: tapにpushする
+        if: env.HAS_KEY == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd "$(brew --repository)/Library/Taps/atsuoishimoto/homebrew-tap"
+          git add Casks/sauer-paint.rb
+          if git diff --cached --quiet; then echo "tapはもう新しい版です"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "sauer-paint ${TAG#v}"
+          key="$RUNNER_TEMP/tap-key" hosts="$RUNNER_TEMP/tap-hosts"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$key")
+          gh api meta --jq '.ssh_keys[] | "github.com \(.)"' > "$hosts"
+          export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$hosts' -o StrictHostKeyChecking=yes"
+          git push git@github.com:atsuoishimoto/homebrew-tap.git HEAD:main
