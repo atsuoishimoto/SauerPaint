@@ -62,7 +62,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: package
+          pattern: package*
+          merge-multiple: true
       - name: リリースを作る
         env:
           GH_TOKEN: ${{ github.token }}

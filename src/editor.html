@@ -6,12 +6,12 @@
 <body class="empty">
 <header>
   <button id="new-window" data-t-title="newWindow.key" data-t-label="newWindow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5H3v15h16v-9M3 9h10M19 2v6M16 5h6"/></svg><span data-t="newWindow"></span></button>
-  <button id="open" title="Ctrl+O"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h6l2 3h8v3M3 19l3-8h16l-3 8z"/></svg><span data-t="open"></span></button>
-  <button id="recent" aria-haspopup="menu" title="Ctrl+Shift+O"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3.5 2"/></svg><span data-t="recent"></span><svg class="down" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button id="open" data-t-title="open.key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h6l2 3h8v3M3 19l3-8h16l-3 8z"/></svg><span data-t="open"></span></button>
+  <button id="recent" aria-haspopup="menu" data-t-title="recent.key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3.5 2"/></svg><span data-t="recent"></span><svg class="down" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <span class="sep doc"></span>
   <button id="save-project" class="doc" data-t-title="saveProject.about"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7"/></svg><span data-t="saveProject"></span></button>
-  <button id="save" class="doc" title="Ctrl+S"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11V4H3v15h9M3 16l5-5 5 5M15.5 8h.01M18 14v7M15 18l3 3 3-3"/></svg><span data-t="saveImage"></span></button>
-  <button id="copy" class="doc main" title="Ctrl+Shift+C"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span data-t="copyImage"></span></button>
+  <button id="save" class="doc" data-t-title="saveImage.key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11V4H3v15h9M3 16l5-5 5 5M15.5 8h.01M18 14v7M15 18l3 3 3-3"/></svg><span data-t="saveImage"></span></button>
+  <button id="copy" class="doc main" data-t-title="copyImage.key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span data-t="copyImage"></span></button>
   <span class="grow"></span>
   <button id="undo" class="doc" data-t-title="undo.key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L3 9l5 5M3 9h11a6 6 0 0 1 0 12h-4"/></svg><span data-t="undo"></span></button>
   <button id="redo" class="doc" data-t-title="redo.key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4l5 5-5 5M21 9H10a6 6 0 0 0 0 12h4"/></svg><span data-t="redo"></span></button>
@@ -43,11 +43,12 @@
   </section>
 </main>
 <footer class="doc"><span id="info"></span><span id="msg" role="status"></span><span class="grow"></span>
-  <button id="zoom-out" data-t-label="zoom.out">−</button><button id="zoom-100" data-t-title="zoom.actual">100%</button><button id="zoom-in" data-t-label="zoom.in">＋</button><button id="zoom-fit" title="Ctrl+0" data-t="zoom.fit"></button>
+  <button id="zoom-out" data-t-label="zoom.out">−</button><button id="zoom-100" data-t-title="zoom.actual">100%</button><button id="zoom-in" data-t-label="zoom.in">＋</button><button id="zoom-fit" data-t-title="zoom.fit.key" data-t="zoom.fit"></button>
 </footer>
 <div id="menu" role="menu" hidden></div>
 <dialog id="settings-box" aria-labelledby="settings-title">
   <h2 id="settings-title" data-t="settings"></h2>
+  <div class="win-only">
   <h3 data-t="settings.shortcuts"></h3>
   <div class="line short"><span data-t="settings.start"></span><button id="short-start" class="block"></button></div>
   <div class="line short"><span data-t="settings.desktop"></span><button id="short-desktop" class="block"></button></div>
@@ -56,6 +57,14 @@
   <p class="hint" data-t="settings.openWith.about"></p>
   <h3 data-t="settings.target"></h3>
   <p class="hint"><span data-t="settings.target.about"></span><br><span id="short-target"></span></p>
+  </div>
+  <div class="mac-only">
+  <h3 data-t="settings.shot"></h3>
+  <div class="line short"><span data-t="settings.screen"></span><span class="pair"><span id="screen-state"></span><button id="screen-open" class="block" data-t="screen.open"></button></span></div>
+  <p class="hint" data-t="settings.screen.about"></p>
+  <h3 data-t="settings.finder"></h3>
+  <p class="hint" data-t="settings.finder.about"></p>
+  </div>
   <p id="settings-msg" role="status"></p>
   <div class="acts"><span class="grow"></span><button id="settings-close" class="main" data-t="close"></button></div>
 </dialog>
