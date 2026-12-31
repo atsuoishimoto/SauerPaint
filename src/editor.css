@@ -119,3 +119,7 @@ html.mac .win-only,html:not(.mac) .mac-only{display:none}
 /* Mac の標準の文字は幅が広いので、上部のボタンを少し小さくする */
 html.mac header button{font-size:13px;padding-inline:8px}
 @media(max-width:1030px){html.mac header button{font-size:12px;padding-inline:5px}}
+html.mac .basis{font-size:12px;padding-left:4px}
+html.mac .basis button{font-size:12px;padding-inline:6px}
+html.mac .basis .size{letter-spacing:-.02em}
+.mac-only .pair{align-items:center}

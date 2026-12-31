@@ -42,6 +42,15 @@ const ok = (name) => console.log(`ok ${++n} ${name}`);
   await ed.keyboard.press('Escape');
   ok('メニューバーから編集でき、文字の入力欄では入力欄に効く');
 
+  { // Mac の標準の文字でも、レイヤー欄の「キャンバス」の大きさが折り返さず、設定画面の行の高さがそろう
+    const [lines, need, has] = await ed.evaluate(() => { const keep = doc.crop, e = document.querySelector('.basis .size'); doc.crop = { x: 0, y: 0, w: 2880, h: 1800 }; refresh(); const r = document.createRange(); r.selectNodeContents(e); const n = new Set([...r.getClientRects()].map((b) => b.top)).size, w = [e.scrollWidth, e.parentNode.clientWidth]; doc.crop = keep; refresh(); return [n, ...w]; });
+    assert.equal(lines, 1, `キャンバスの大きさが${lines}行になる ${need} / ${has}`);
+    await menu(...['Sauer Paint', '設定…']); await ed.waitForSelector('#settings-box[open]');
+    const mids = await ed.evaluate(() => [$('screen-state').closest('.line').firstElementChild, $('screen-state'), $('screen-open')].map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; }));
+    assert.ok(Math.max(...mids) - Math.min(...mids) <= 1, mids.join(' ')); await ed.keyboard.press('Escape');
+    ok('レイヤー欄と設定画面の行がそろう');
+  }
+
   // 本物のキー操作。画面と、メニューバーの両方で二重に動かないこと。操作の許可がない環境では確かめられない
   const typed = (key, how = '') => execFileSync('osascript', ['-e', `tell application "System Events" to keystroke "${key}" using {command down${how}}`], { stdio: 'pipe', timeout: 10000 });
   await front(ed);
