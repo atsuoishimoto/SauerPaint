@@ -1,7 +1,7 @@
 {
   "name": "sauer-paint",
   "productName": "Sauer Paint",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "画像に注釈を付けるためのWindowsとMacのアプリ",
   "license": "GPL-2.0-or-later",
   "author": "atsuoishimoto",
