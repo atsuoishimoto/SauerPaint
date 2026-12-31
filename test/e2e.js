@@ -7,6 +7,7 @@ const fs = require('fs'), path = require('path');
 const out = path.join(__dirname, 'out', process.env.SCALE || '1');
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const MAC = process.platform === 'darwin';
 let n = 0;
 const ok = (name) => console.log(`ok ${++n} ${name}`);
 
@@ -62,7 +63,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
     g.fillStyle = '#fff'; g.font = `${22 * s}px sans-serif`; ['請求書プレビュー', '顧客番号 4821-7730', '合計 128,400円'].forEach((t, i) => g.fillText(t, 40 * s, (62 + i * 31) * s));
     await api.copyImage(new Uint8Array(await (await new Promise((r) => c.toBlob(r))).arrayBuffer()));
   }, S);
-  await ed.keyboard.press('Control+v');
+  await ed.keyboard.press('ControlOrMeta+v');
   await ed.waitForFunction(() => base);
   const px = await ed.evaluate((s) => {
     const g = base.getContext('2d'), q = (x, y) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3);
@@ -86,7 +87,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await key('o'); await dragTo(250, 40, 330, 65);
   await key('l'); await dragTo(40, 260, 120, 260);
   await key('t'); { const p = await pt(250, 270); await ed.mouse.click(...p); }
-  await wait(50); await ed.keyboard.insertText('ここを押す'); await key('Enter'); await ed.keyboard.insertText('2行目'); await key('Control+Enter');
+  await wait(50); await ed.keyboard.insertText('ここを押す'); await key('Enter'); await ed.keyboard.insertText('2行目'); await key('ControlOrMeta+Enter');
   let s = await shapes();
   assert.deepEqual(s.map((x) => x.type), ['rect', 'arrow', 'mosaic', 'marker', 'pen', 'ellipse', 'line', 'text']);
   assert.equal(s[7].text, 'ここを押す\n2行目');
@@ -104,19 +105,19 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   ok('配置後に選択・移動・サイズ・色を変更できる');
 
   { const t = (await shapes())[7]; const p = await pt(t.x / S + 20, t.y / S + 15); await ed.mouse.dblclick(...p); }
-  await wait(50); await key('Control+End'); await ed.keyboard.insertText('です'); await key('Escape');
+  await wait(50); await key(MAC ? 'Meta+ArrowDown' : 'Control+End'); await ed.keyboard.insertText('です'); await key('Escape');
   assert.equal((await shapes())[7].text, 'ここを押す\n2行目です');
   ok('文字を打ち直せる');
 
   const beforeUndo = await ed.evaluate(() => snap());
-  for (let i = 0; i < 30; i++) await key('Control+z');
+  for (let i = 0; i < 30; i++) await key('ControlOrMeta+z');
   assert.equal((await shapes()).length, 0);
-  for (let i = 0; i < 30; i++) await key('Control+y');
+  for (let i = 0; i < 30; i++) await key('ControlOrMeta+y');
   assert.equal(await ed.evaluate(() => snap()), beforeUndo);
   ok('全部戻して全部やり直すと一致する');
 
   await key('Escape'); { const p = await pt(56 , 180); await ed.mouse.click(...p); }
-  await key('Control+c'); await wait(200); await key('Control+v'); await wait(300);
+  await key('ControlOrMeta+c'); await wait(200); await key('ControlOrMeta+v'); await wait(300);
   assert.equal((await shapes()).length, 9);
   await key('Delete'); assert.equal((await shapes()).length, 8);
   ok('図形のコピー・貼り付け・削除');
@@ -134,13 +135,13 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
     dialog.showSaveDialog = async (_w, o) => ({ canceled: false, filePath: `${dir}/saved.${o.filters[0].extensions[0]}` });
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [`${dir}/saved.sauerpaint`] });
   }, out);
-  await key('Control+s'); await ed.waitForFunction(() => $('msg').textContent.includes('saved.png'));
+  await key('ControlOrMeta+s'); await ed.waitForFunction(() => $('msg').textContent.includes('saved.png'));
   const png = fs.readFileSync(`${out}/saved.png`);
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [400 * S, 300 * S]);
-  await key('Control+Shift+S'); await ed.waitForFunction(() => $('msg').textContent.includes('saved.sauerpaint'));
+  await key('ControlOrMeta+Shift+S'); await ed.waitForFunction(() => $('msg').textContent.includes('saved.sauerpaint'));
   const state = await ed.evaluate(() => snap());
   await ed.evaluate(() => { doc.shapes = []; saved = snap(); });
-  await key('Control+o'); await ed.waitForFunction(() => doc.shapes.length === 8);
+  await key('ControlOrMeta+o'); await ed.waitForFunction(() => doc.shapes.length === 8);
   assert.deepEqual(JSON.parse(await ed.evaluate(() => snap())), JSON.parse(state));
   assert.equal(JSON.parse(fs.readFileSync(`${out}/saved.sauerpaint`, 'utf8')).app, 'sauerpaint');
   await ed.evaluate(async () => { const t = await api.openFile(), had = snap(), f = new File([t.bytes], 'old.shotedit'); const d = new DataTransfer(); d.items.add(f); view.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d })); window.had = had; });
@@ -151,7 +152,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   const mos = await ed.evaluate(() => { const m = doc.shapes.find((s) => s.type === 'mosaic'), c = mosaicOf(m, base); return [c.canvas.width, c.canvas.height, c.block]; });
   console.log('mosaic blocks:', mos);
 
-  await key('Control+Shift+C'); await ed.waitForFunction(() => $('msg').textContent.includes('コピーしました'));
+  await key('ControlOrMeta+Shift+C'); await ed.waitForFunction(() => $('msg').textContent.includes('コピーしました'));
   const clip = await ed.evaluate(async () => { const c = await api.readClipboard(); const b = await createImageBitmap(new Blob([c.bytes])); return [c.kind, b.width, b.height]; });
   assert.deepEqual(clip, ['image', 400 * S, 300 * S]);
   ok('画像をクリップボードへコピーし、読み戻せる');
@@ -188,7 +189,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   assert.equal(await ed.locator('#p-front').count(), 0);
   await order1('up'); assert.equal(await cs(), 'GRB');
   await order1('front'); assert.equal(await cs(), 'GBR');
-  await key('Control+['); assert.equal(await cs(), 'GRB');
+  await key('ControlOrMeta+['); assert.equal(await cs(), 'GRB');
   await order1('back'); assert.equal(await cs(), 'RGB');
   assert.deepEqual(await ed.evaluate(() => [...sel]), [0]);
   // 画像の上で右クリック：いちばん上の青が選ばれ、前面への2つは押せない
@@ -198,7 +199,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await key('ArrowDown'); await key('Enter'); assert.equal(await cs(), 'RBG');
   await ed.mouse.click(...await pt(250 / S, 240 / S), { button: 'right' }); await key('Escape'); assert.equal(await ed.evaluate(() => menu.hidden), true);
   await ed.mouse.click(...await pt(20, 320), { button: 'right' }); assert.equal(await ed.evaluate(() => menu.hidden), true);
-  await key('Control+z'); assert.equal(await cs(), 'RGB');
+  await key('ControlOrMeta+z'); assert.equal(await cs(), 'RGB');
   ok('描画順の4操作');
 
   await ed.evaluate(() => change(() => { doc.shapes = []; }));
@@ -236,7 +237,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await ed.dblclick('.layer.on .name'); await ed.keyboard.insertText('<b>注釈</b>'); await key('Enter');
   assert.equal(await ed.locator('.layer.on .name').innerText(), '<b>注釈</b>');
   await ed.selectOption('#p-layer', { index: 1 }); assert.equal(await ed.evaluate(() => new Set(doc.shapes.map((s) => s.layer)).size), 1);
-  await key('Control+z');
+  await key('ControlOrMeta+z');
   ok('レイヤーの追加・不透明度・順序・表示・ロック・名前・図形の移動');
 
   { // 半透明レイヤーでもモザイクは透けない
@@ -271,8 +272,8 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await ed.evaluate(() => change(() => { doc.shapes.push(cleanShape({ type: 'rect', x: 5, y: 5, w: 20, h: 20, layer: doc.layers[0].id })); }));
 
   const st = await ed.evaluate(() => snap());
-  await key('Control+Shift+S'); await wait(500); await ed.evaluate(() => { doc.shapes = []; saved = snap(); });
-  await key('Control+o'); await ed.waitForFunction(() => doc.shapes.length === 2);
+  await key('ControlOrMeta+Shift+S'); await wait(500); await ed.evaluate(() => { doc.shapes = []; saved = snap(); });
+  await key('ControlOrMeta+o'); await ed.waitForFunction(() => doc.shapes.length === 2);
   assert.deepEqual(JSON.parse(await ed.evaluate(() => snap())), JSON.parse(st));
   ok('レイヤーつきの編集データを読み直せる');
 
@@ -283,7 +284,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
     const u = new Uint8Array(await (await new Promise((r) => c.toBlob(r))).arrayBuffer()); window.testPng = u; return [...u]; }, [w, h]);
   const bytes = await two(80 * S, 40 * S); fs.writeFileSync(`${out}/two.png`, Buffer.from(bytes));
   await ed.evaluate(() => api.copyImage(window.testPng)); await wait(200);
-  await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 1);
+  await key('ControlOrMeta+v'); await ed.waitForFunction(() => doc.shapes.length === 1);
   let im = (await shapes())[0]; assert.deepEqual([im.type, im.w, im.h], ['image', 80 * S, 40 * S]); assert.equal(await ed.evaluate(() => base.width), 440 * S);
   const place = (x, y, w, h) => ed.evaluate(([x, y, w, h]) => change(() => Object.assign(doc.shapes[0], { x, y, w, h })), [x, y, w, h].map((v) => v * S));
   await place(100, 200, 80, 40);
@@ -298,23 +299,23 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await range('p-opacity', 50); same(await color(110, 220), [144, 48, 96]);
   await ed.click('.sw[data-c="#ffffff"]'); await range('p-borderWidth', 6 * S); same(await color(100, 220), [144, 176, 224]);
   await range('p-opacity', 100); await range('p-radius', 0);
-  await ed.evaluate((s) => change(() => { doc.shapes.push(cleanShape({ type: 'mosaic', x: 104 * s, y: 204 * s, w: 72 * s, h: 32 * s, width: 24, layer: doc.shapes[0].layer })); }), S);
+  await ed.evaluate((s) => change(() => { doc.shapes.push(cleanShape({ type: 'mosaic', x: 104 * s, y: 204 * s, w: 72 * s, h: 32 * s, width: 24 * s, layer: doc.shapes[0].layer })); }), S);
   { const p = await color(140, 220); assert.ok(p[2] < 20 && p[0] > 60 && p[1] > 60, String(p)); }
   await ed.evaluate(() => { doc.layers.at(-1).opacity = 50; }); { const p = await color(140, 220); assert.ok(p[2] > 60 && p[2] < 130, String(p)); }
   await ed.evaluate(() => { doc.layers.at(-1).opacity = 100; });
   ok('貼った画像に不透明度・枠線・モザイクが効く');
 
-  await key('Control+z'); await key('Control+y'); assert.equal((await shapes()).length, 2);
-  await key('Control+a'); await key('Control+c'); await wait(200); assert.deepEqual(await app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((i) => i.types)), ['electron application/osclipboard;format="SauerPaint.Shapes.v1"']); /* 独自の形式だけを置く */ await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 4);
+  await key('ControlOrMeta+z'); await key('ControlOrMeta+y'); assert.equal((await shapes()).length, 2);
+  await key('ControlOrMeta+a'); await key('ControlOrMeta+c'); await wait(200); assert.deepEqual(await app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((i) => i.types)), ['electron application/osclipboard;format="SauerPaint.Shapes.v1"']); /* 独自の形式だけを置く */ await key('ControlOrMeta+v'); await ed.waitForFunction(() => doc.shapes.length === 4);
   { // 形式の版が違うものは貼り付けない
     const putShapes = (v) => app.evaluate(async ({ clipboard, ClipboardItem }, v) => { const f = `electron application/osclipboard;format="SauerPaint.Shapes.${v}"`; await clipboard.write([new ClipboardItem({ [f]: new Blob(['{"shapes":[{"type":"rect","x":1,"y":1,"w":9,"h":9}]}'], { type: f }) })]); }, v);
-    await putShapes('v2'); await key('Control+v'); await ed.waitForFunction(() => $('msg').textContent === tr('clip.nothing')); assert.equal((await shapes()).length, 4);
-    await putShapes('v1'); await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 5); await key('Control+z'); assert.equal((await shapes()).length, 4);
+    await putShapes('v2'); await key('ControlOrMeta+v'); await ed.waitForFunction(() => $('msg').textContent === tr('clip.nothing')); assert.equal((await shapes()).length, 4);
+    await putShapes('v1'); await key('ControlOrMeta+v'); await ed.waitForFunction(() => doc.shapes.length === 5); await key('ControlOrMeta+z'); assert.equal((await shapes()).length, 4);
   }
   const im4 = await ed.evaluate(() => snap());
-  await key('Control+Shift+S'); await wait(600);
+  await key('ControlOrMeta+Shift+S'); await wait(600);
   await ed.evaluate(() => { doc.shapes = []; saved = snap(); });
-  await key('Control+o'); await ed.waitForFunction(() => doc.shapes.length === 4);
+  await key('ControlOrMeta+o'); await ed.waitForFunction(() => doc.shapes.length === 4);
   assert.deepEqual(JSON.parse(await ed.evaluate(() => snap())), JSON.parse(im4)); assert.equal(await ed.evaluate(() => assets.size), 1);
   { const p = await color(150, 240); assert.ok(p[2] < 20 && p[0] + p[1] > 150, String(p)); }
   ok('貼った画像の取り消し・複写・編集データへの保存');
@@ -333,12 +334,12 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   assert.equal(await ed.locator('[data-tool=image]').innerText(), '画像');
   const clipText = (t) => app.evaluate(({ clipboard }, t) => clipboard.writeText(t), t);
   await ed.evaluate(() => { change(() => { doc.shapes = []; }); setTool('select'); style.size = 20; });
-  await clipText('一行目\r\n二行目\n'); await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 1);
+  await clipText('一行目\r\n二行目\n'); await key('ControlOrMeta+v'); await ed.waitForFunction(() => doc.shapes.length === 1);
   let pt1 = (await shapes())[0]; assert.deepEqual([pt1.type, pt1.text], ['text', '一行目\n二行目']);
-  await clipText('とても長い文章を貼り付けたときは画像の幅に合わせて折り返します。'.repeat(3)); await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 2);
+  await clipText('とても長い文章を貼り付けたときは画像の幅に合わせて折り返します。'.repeat(3)); await key('ControlOrMeta+v'); await ed.waitForFunction(() => doc.shapes.length === 2);
   assert.equal(await ed.evaluate(() => { const b = bounds(doc.shapes[1]), c = doc.crop; return doc.shapes[1].text.includes('\n') && b.x >= c.x && b.x + b.w <= c.x + c.w; }), true);
   await app.evaluate(({ clipboard, ClipboardItem }, png) => clipboard.write([new ClipboardItem({ 'text/plain': 'x', 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]), bytes);
-  await key('Control+v'); await ed.waitForFunction(() => doc.shapes.length === 3); assert.equal((await shapes())[2].type, 'image');
+  await key('ControlOrMeta+v'); await ed.waitForFunction(() => doc.shapes.length === 3); assert.equal((await shapes())[2].type, 'image');
   ok('クリップボードが文字なら文字、画像なら画像として貼る');
 
   await ed.evaluate(() => { change(() => { doc.shapes = doc.shapes.slice(0, 1); }); sel = new Set([0]); refresh(); });
@@ -396,8 +397,8 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, `${out}/swap.png`);
   await ed.click('[data-act=replace]'); await ed.click('#menu [data-base=file]'); await ed.waitForFunction(() => base.width === 300);
   assert.deepEqual(await shapes(), kept); assert.deepEqual(await rgba(5, 5), [300, 200, 0, 255, 0, 255]);
-  await key('Control+z'); assert.deepEqual(await ed.evaluate(() => [base.width, base.height, doc.crop.w, doc.crop.h]), [...oldSize, ...oldSize]);
-  await key('Control+y'); assert.deepEqual(await ed.evaluate(() => [base.width, doc.crop.w, doc.crop.h]), [300, 300, 200]);
+  await key('ControlOrMeta+z'); assert.deepEqual(await ed.evaluate(() => [base.width, base.height, doc.crop.w, doc.crop.h]), [...oldSize, ...oldSize]);
+  await key('ControlOrMeta+y'); assert.deepEqual(await ed.evaluate(() => [base.width, doc.crop.w, doc.crop.h]), [300, 300, 200]);
   assert.equal(await ed.evaluate(() => bases.size), 2);
   // クリップボードから。モザイクがあっても確認せずに差し替える
   const asked = []; const onDialog = (d) => { asked.push(d.message()); d.dismiss(); }; ed.on('dialog', onDialog);
@@ -424,14 +425,14 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await wait(100); assert.equal(await ed.locator('#checker').isVisible(), false);
   // 編集データに残り、背景色も元に戻せる
   await app.evaluate(({ dialog }, dir) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [`${dir}/canvas.sauerpaint`] }); globalThis.oldSave = dialog.showSaveDialog; dialog.showSaveDialog = async (_w, o) => ({ canceled: false, filePath: `${dir}/canvas.${o.filters[0].extensions[0] === 'png' ? 'jpg' : 'sauerpaint'}` }); }, out);
-  await key('Control+Shift+S'); await ed.waitForFunction(() => $('msg').textContent.includes('canvas.sauerpaint'));
+  await key('ControlOrMeta+Shift+S'); await ed.waitForFunction(() => $('msg').textContent.includes('canvas.sauerpaint'));
   const file = JSON.parse(fs.readFileSync(`${out}/canvas.sauerpaint`, 'utf8')); assert.deepEqual([file.v, file.bg, file.crop, file.base], [4, '#ffff00', { x: -40, y: -30, w: 200, h: 150 }, undefined]);
-  await key('Control+z'); assert.equal(await ed.evaluate(() => doc.bg), null);
+  await key('ControlOrMeta+z'); assert.equal(await ed.evaluate(() => doc.bg), null);
   await ed.evaluate(() => { change(() => { doc.shapes = [{ ...cleanShape({ type: 'rect', x: 130, y: -30, w: 30, h: 150, bg: '#ff0000', border: null, opacity: 50 }), layer: doc.layers[0].id }]; }); });
-  await key('Control+s'); await ed.waitForFunction(() => $('msg').textContent.includes('canvas.jpg'));
+  await key('ControlOrMeta+s'); await ed.waitForFunction(() => $('msg').textContent.includes('canvas.jpg'));
   const jpg = await ed.evaluate(async (b) => { const i = await createImageBitmap(new Blob([new Uint8Array(b)])), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return [[5, 5], [100, 75], [188, 75]].map(([x, y]) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3)); }, [...fs.readFileSync(`${out}/canvas.jpg`)]);
   same(jpg[0], [255, 255, 255], 6); same(jpg[1], [0, 255, 0], 6); same(jpg[2], [255, 127, 127], 8);
-  await ed.evaluate(() => { saved = snap(); }); await key('Control+o'); await ed.waitForFunction(() => doc.bg === '#ffff00');
+  await ed.evaluate(() => { saved = snap(); }); await key('ControlOrMeta+o'); await ed.waitForFunction(() => doc.bg === '#ffff00');
   assert.deepEqual(await ed.evaluate(() => [doc.crop, base.width, bases.size]), [{ x: -40, y: -30, w: 200, h: 150 }, 120, 1]);
   // 広げた範囲も切り抜きで選べる
   await key('c'); assert.deepEqual(await ed.evaluate(() => fullCrop()), { x: -40, y: -30, w: 200, h: 150 }); await key('Escape');
@@ -461,7 +462,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
 
   // 元の見本に戻して続ける
   await app.evaluate(({ dialog }, dir) => { dialog.showSaveDialog = globalThis.oldSave; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [`${dir}/saved.sauerpaint`] }); }, out);
-  await ed.evaluate(() => { saved = snap(); }); await key('Control+o'); await ed.waitForFunction((w) => base.width === w, oldSize[0]);
+  await ed.evaluate(() => { saved = snap(); }); await key('ControlOrMeta+o'); await ed.waitForFunction((w) => base.width === w, oldSize[0]);
   await ed.evaluate(([json]) => { const d = JSON.parse(json); change(() => { doc.layers = d.layers; doc.shapes = d.shapes; doc.crop = d.crop; }); active = doc.layers.at(-1).id; refresh(); }, [beforeSwap]);
   await ed.evaluate(() => { const c = document.createElement('canvas'); c.width = 260; c.height = 176; const g = c.getContext('2d'); g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 260, 176); g.fillStyle = '#17324d'; [60, 100, 80, 130].forEach((h, i) => g.fillRect(28 + i * 54, 160 - h, 38, h)); assets.clear(); assets.set('sample', c); doc.shapes = []; });
 
@@ -498,7 +499,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await ed.click('#recent'); assert.equal(await ed.locator('#menu [data-file]').count(), 6);
   await ed.screenshot({ path: `${out}/recent.png` });
   await key('Escape'); assert.equal(await ed.locator('#menu').isVisible(), false);
-  await key('Control+Shift+O'); await ed.waitForFunction(() => document.activeElement.dataset.file); // 先頭のファイルが選ばれる
+  await key('ControlOrMeta+Shift+O'); await ed.waitForFunction(() => document.activeElement.dataset.file); // 先頭のファイルが選ばれる
   await key('ArrowDown'); assert.equal(await ed.evaluate(() => [...document.querySelectorAll('#menu button')].indexOf(document.activeElement)), 1);
   await key('Escape'); await ed.click('#recent');
   assert.deepEqual(await ed.locator('header button').evaluateAll((l) => l.filter((b) => !b.querySelector('svg')).map((b) => b.id)), []); // 上部のボタンはすべてアイコンつき
@@ -517,7 +518,13 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
 
   // ---------- 上部のボタンと設定画面 ----------
   assert.deepEqual(await ed.locator('header button').evaluateAll((l) => l.map((b) => b.id)), ['new-window', 'open', 'recent', 'save-project', 'save', 'copy', 'undo', 'redo', 'settings']);
-  { // 本物のデスクトップとスタートメニューには触らない
+  if (MAC) { // ショートカットとレジストリの代わりに、画面収録の許可を出す
+    await ed.click('#settings'); await ed.waitForSelector('#settings-box[open]'); await ed.screenshot({ path: `${out}/settings.png` });
+    assert.equal(await ed.locator('#short-start').isVisible(), false); assert.equal(await ed.locator('#openwith-add').isVisible(), false);
+    assert.equal(await ed.innerText('#screen-state'), await ed.evaluate(() => api.screenAllowed()) ? '許可済み' : '未許可');
+    await ed.click('#screen-open'); await wait(100); assert.match((await app.evaluate(() => links)).at(-1), /Privacy_ScreenCapture$/);
+    await ed.keyboard.press('Escape'); assert.equal(await ed.locator('#settings-box').isVisible(), false);
+  } else if (process.platform === 'win32') { // 本物のデスクトップとスタートメニューには触らない
     const places = path.join(out, 'places'); fs.mkdirSync(path.join(places, 'desktop'), { recursive: true });
     await app.evaluate(({ app }, d) => { app.setPath('desktop', `${d}/desktop`); app.setPath('appData', `${d}/appdata`); }, places.replaceAll('\\', '/'));
     const files = { desktop: path.join(places, 'desktop', 'Sauer Paint.lnk'), start: path.join(places, 'appdata', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Sauer Paint.lnk') };
@@ -532,7 +539,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
       const l = await link(files[kind]); assert.ok(fs.existsSync(l.target) && fs.existsSync(l.icon), JSON.stringify(l));
       if (!process.env.APP) assert.deepEqual([path.basename(l.target).toLowerCase(), l.args, l.cwd], ['electron.exe', `"${path.join(__dirname, '..')}"`, path.join(__dirname, '..')]);
     }
-    if (process.platform === 'win32') {
+    {
       const { spawnSync } = require('child_process'), query = (k, ...a) => spawnSync('reg.exe', ['query', `${classes}\\${k}`, ...a], { encoding: 'utf8' });
       const exts = ['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'], listed = () => exts.filter((x) => query(`${x}\\OpenWithProgids`, '/v', 'SauerPaint.Image').status === 0);
       try {
@@ -558,7 +565,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   ok('画面側のエラーなし');
   for (const w of [1132, 1032]) { // 上部の表示を切り替える手前の幅
     await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows().forEach((b) => b.setContentSize(w, 672)), w); await wait(200);
-    assert.ok(await ed.evaluate(() => { const h = document.querySelector('header'); return h.scrollWidth <= h.clientWidth; }), `上部のボタンがはみ出す ${w}`);
+    const [need, has] = await ed.evaluate(() => { const h = document.querySelector('header'); return [h.scrollWidth, h.clientWidth]; }); assert.ok(need <= has, `上部のボタンがはみ出す ${w}: ${need} > ${has}`);
   }
   for (const h of [672, 480]) { // 小さい画面でもレイヤー欄が見える
     await app.evaluate(({ BrowserWindow }, h) => BrowserWindow.getAllWindows().forEach((w) => w.setContentSize(900, h)), h); await wait(200);
@@ -613,9 +620,9 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   const w2 = await added(() => again(at('右 クリック.png'))); await shows(w2, at('two.png'));
   assert.equal(await ed.evaluate(() => snap()), before); // 編集中のウィンドウはそのまま
   await wait(100); assert.equal((await recent()).files[0], at('右 クリック.png'));
-  const w3 = await added(() => w2.keyboard.press('Control+n')), w4 = await added(() => w3.click('#new-window')), w5 = await added(() => again());
+  const w3 = await added(() => w2.keyboard.press('ControlOrMeta+n')), w4 = await added(() => w3.click('#new-window')), w5 = await added(() => again());
   assert.equal(await count(), 5);
-  const spots = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getPosition().join())); assert.ok(new Set(spots).size > 1, spots.join(' '));
+  const spots = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getPosition().join())); const room = await app.evaluate(({ screen }) => { const { width, height } = screen.getPrimaryDisplay().workArea; return width >= 1320 + 28 || height >= 780 + 28; }); assert.equal(new Set(spots).size > 1, room, spots.join(' ')); // 画面が狭くてずらせないときは同じ位置になる
   for (const w of [w4, w5]) { await Promise.all([w.waitForEvent('close'), app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).close(), await (await app.browserWindow(w)).evaluate((x) => x.id))]); }
   await again(at('右 クリック.png')); await shows(w3, at('two.png')); assert.equal(await count(), 3); // 空のウィンドウを使う
   // タスクバーの「クリップボードから作成」
@@ -635,7 +642,8 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
     const w = new BrowserWindow({ x: d.bounds.x + 200, y: d.bounds.y + 160, width: 300, height: 200, frame: false, resizable: false, thickFrame: false, roundedCorners: false, hasShadow: false, alwaysOnTop: true, skipTaskbar: true, title: 'target' }); w.setIgnoreMouseEvents(false); // 素通しのウィンドウは一覧に入らない
     w.setBounds({ x: d.bounds.x + 200, y: d.bounds.y + 160, width: 300, height: 200 });
     await w.loadURL(`data:text/html,<body style="background:rgb(18,200,${90 + i})">`);
-    const o = screen.dipToScreenPoint(d.bounds), r = screen.dipToScreenRect(w, w.getBounds());
+    const k = d.scaleFactor, scale = (b) => Object.fromEntries(Object.entries(b).map(([n, v]) => [n, v * k])), mac = process.platform === 'darwin';
+    const o = mac ? scale(d.bounds) : screen.dipToScreenPoint(d.bounds), r = mac ? scale(w.getBounds()) : screen.dipToScreenRect(w, w.getBounds());
     return { id: w.id, display: d.id, blue: 90 + i, x: r.x - o.x, y: r.y - o.y, w: r.width, h: r.height };
   })));
   await wait(300);
@@ -694,7 +702,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   assert.equal(await count(), 1); assert.equal(await ed.evaluate(() => !!base), true); assert.deepEqual(errors, []);
   ok('ウィンドウごとに編集でき、色ボタンと欄の幅は共通で、片方を閉じても残りは使える');
 
-  await ed.reload(); await ed.waitForSelector('#home-recent [data-file]'); await ed.keyboard.press('Control+Shift+O'); await ed.waitForFunction(() => document.activeElement.dataset.file); await ed.keyboard.press('Escape'); // 起動直後でも使える
+  await ed.reload(); await ed.waitForSelector('#home-recent [data-file]'); await ed.keyboard.press('ControlOrMeta+Shift+O'); await ed.waitForFunction(() => document.activeElement.dataset.file); await ed.keyboard.press('Escape'); // 起動直後でも使える
   await ed.click('#home-open'); await ed.waitForFunction(() => base);
   assert.equal(await app.evaluate(() => globalThis.openedAt), undefined);
   ok('起動直後の画面の「ファイルを開く」で開ける');
@@ -759,7 +767,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await ed.click('[data-act=replace]'); await english('replace'); await ed.keyboard.press('Escape');
   await ed.click('[data-act=canvas]'); await english('canvas'); await ed.click('#canvas-cancel');
   await ed.click('#settings'); await ed.waitForFunction(() => $('settings-box').open); await english('settings');
-  await ed.evaluate(() => { showOpenWith('other'); showShortcuts({ start: 'other', desktop: 'ok', target: 'C:\\' }); }); await english('settings2'); await ed.click('#settings-close');
+  if (!MAC) await ed.evaluate(() => { showOpenWith('other'); showShortcuts({ start: 'other', desktop: 'ok', target: 'C:\\' }); }); await english('settings2'); await ed.click('#settings-close');
   await app.evaluate(({ dialog, BrowserWindow }) => { dialog.showMessageBox = async (_w, o) => { globalThis.box = [o.message, ...o.buttons]; return { response: 1 }; }; setTimeout(() => BrowserWindow.getAllWindows()[0].close(), 20); }); await wait(300);
   assert.deepEqual(await app.evaluate(() => box), ['You have unsaved edits. Close anyway?', 'Close without saving', 'Cancel']);
   assert.deepEqual(errors, []);

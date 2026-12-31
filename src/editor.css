@@ -4,7 +4,7 @@
   --navy:light-dark(#17324d,#ffd21f);--on-navy:light-dark(#ffffff,#17212b)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;font:14px/1.4 "Segoe UI","Yu Gothic UI","Meiryo",sans-serif;color:var(--ink);background:var(--bar);user-select:none;overflow:hidden}
+body{display:flex;flex-direction:column;font:14px/1.4 "Segoe UI","Yu Gothic UI","Meiryo",-apple-system,"Hiragino Sans",sans-serif;color:var(--ink);background:var(--bar);user-select:none;overflow:hidden}
 header,footer{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
 footer{border:0;border-top:1px solid var(--line);padding-block:4px;font-size:13px;color:var(--soft)}
 #msg{margin-left:14px;color:var(--ink)}
@@ -115,3 +115,12 @@ dialog .line.short{grid-template-columns:130px 1fr}
 .hint{color:var(--soft)}
 @media(max-width:1130px){#new-window span{display:none}}
 @media(max-width:1030px){header{gap:2px;padding-inline:8px}header button{padding-inline:6px;gap:4px;font-size:13px}header svg{width:16px;height:16px}}
+html.mac .win-only,html:not(.mac) .mac-only{display:none}
+/* Mac の標準の文字は幅が広いので、上部のボタンを少し小さくする */
+html.mac header button{font-size:13px;padding-inline:8px}
+@media(max-width:1030px){html.mac header button{font-size:12px;padding-inline:5px}}
+html.mac .basis{font-size:12px;padding-left:4px}
+html.mac .basis div{gap:4px}
+html.mac .basis button{font-size:12px;padding-inline:4px}
+html.mac .basis .size{font-size:11px;letter-spacing:-.02em}
+.mac-only .pair{align-items:center}

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, Tray, desktopCapturer, screen, ipcMain, session, shell,
+const { app, BrowserWindow, Menu, Tray, desktopCapturer, screen, ipcMain, session, shell, systemPreferences,
   dialog, clipboard, ClipboardItem, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
@@ -9,6 +9,7 @@ const { i18n, tr } = require('./i18n');
 const { homepage } = require('../package.json');
 
 const APP_NAME = 'Sauer Paint';
+const MAC = process.platform === 'darwin';
 const PROJECT_EXT = 'sauerpaint';
 // 図形をコピーするときの、独自のクリップボード形式。図形のデータの形を変えて前の版と合わなくなったら、末尾の番号を上げる。番号が違うものは貼り付けない
 const SHAPES = 'electron application/osclipboard;format="SauerPaint.Shapes.v1"';
@@ -23,10 +24,11 @@ let quitting = false;      // 「終了」を選んだあと、未保存の確�
 // ---------- 保存先 ----------
 
 // 設定は Roaming、キャッシュなど Chromium が作るものは消えてもよいので Temp に分ける。SAUERPAINT_HOME はテスト用
+// Mac では ~/Library の Application Support と Caches に分ける。Mac の Temp は、起動中でも古いファイルが消されることがあるので使わない
 const HOME = process.env.SAUERPAINT_HOME;
 const APP_ID = HOME ? 'SauerPaint.Test' : 'SauerPaint'; // タスクバーでの区別に使う
 const configDir = path.join(HOME ? path.join(HOME, 'Roaming') : app.getPath('appData'), APP_NAME);
-const cacheDir = path.join(HOME ? path.join(HOME, 'Temp') : app.getPath('temp'), APP_NAME);
+const cacheDir = path.join(HOME ? path.join(HOME, 'Temp') : MAC ? path.join(app.getPath('home'), 'Library', 'Caches') : app.getPath('temp'), APP_NAME);
 const settingsFile = path.join(configDir, 'settings.json');
 fsSync.mkdirSync(configDir, { recursive: true });
 fsSync.mkdirSync(cacheDir, { recursive: true });
@@ -87,11 +89,12 @@ function createEditor(file = null) {
     ...(from && { x: shift(from.x, width, area.x, area.width), y: shift(from.y, height, area.y, area.height) }),
     width, height, minWidth: Math.min(900, area.width), minHeight: 480, show: false,
     title: APP_NAME, icon: path.join(__dirname, 'icon.png'), webPreferences,
+    ...(MAC && { fullscreenable: false }), // 専用の画面に広げたウィンドウは、撮影のときに隠せない
   });
   const id = win.webContents.id;
   const state = { win, dirty: false, open: false, asking: false, pending: file }; // open: 画像があるか。pending: 画面の準備ができたら開くファイルのパスか、読み込み済みの画像
   editors.set(id, state);
-  win.removeMenu();
+  if (!MAC) win.removeMenu();
   if (process.platform === 'win32') win.setAppDetails(appDetails());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -126,6 +129,14 @@ function openAgain(file) {
   empty.win.show();
   empty.win.focus();
 }
+// 最後に作ったウィンドウを前に出す。なければ新しく開く
+function showLast() {
+  const last = [...editors.values()].pop()?.win;
+  if (!last) return createEditor();
+  if (last.isMinimized()) last.restore();
+  last.show();
+  last.focus();
+}
 
 // ---------- スクリーンショット ----------
 
@@ -145,27 +156,45 @@ async function grabDisplay(display, index) {
   if (!src || src.thumbnail.isEmpty()) throw new Error(tr('shot.noScreen'));
   return src.thumbnail;
 }
-// 見えているウィンドウの位置。手前から順に、画面全体の物理ピクセルで返す
+// 見えているウィンドウの位置。手前から順に、画面全体の物理ピクセルで返す。Mac では DIP で返す
 const listWindows = () => new Promise((resolve, reject) => {
-  const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  execFile(exe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'windows.ps1')], { windowsHide: true, timeout: 10000 }, (err, text) => {
+  const [exe, ...args] = MAC ? ['/usr/bin/osascript', '-l', 'JavaScript', path.join(__dirname, 'windows.jxa.js')]
+    : [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'windows.ps1')];
+  execFile(exe, args, { windowsHide: true, timeout: 10000 }, (err, text) => {
     if (err) return reject(new Error(tr('shot.noWindows'), { cause: err }));
     resolve(text.trim().split(/\r?\n/).filter(Boolean).map((line) => line.split(',').map(Number)));
   });
 });
 // モニターの画像の中での位置に直す。はみ出した部分は切り落とす
 function windowsOn(display, image, list) {
-  const { width, height } = image.getSize(), o = screen.dipToScreenPoint({ x: display.bounds.x, y: display.bounds.y });
-  return list.map(([x, y, w, h]) => {
+  const { width, height } = image.getSize(), k = MAC ? display.scaleFactor : 1;
+  const o = MAC ? { x: display.bounds.x * k, y: display.bounds.y * k } : screen.dipToScreenPoint({ x: display.bounds.x, y: display.bounds.y });
+  return list.map((r) => r.map((v) => Math.round(v * k))).map(([x, y, w, h]) => {
     const l = Math.max(0, x - o.x), t = Math.max(0, y - o.y);
     return { x: l, y: t, w: Math.min(width, x - o.x + w) - l, h: Math.min(height, y - o.y + h) - t };
   }).filter((r) => r.w > 0 && r.h > 0);
 }
 
+// Mac では、利用者が「画面収録」を許可するまで、ほかのアプリの画面を撮れない
+const SCREEN_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
+const screenAllowed = () => !MAC || systemPreferences.getMediaAccessStatus('screen') === 'granted';
+async function askScreen() {
+  // 一度撮ろうとすると、システム設定の一覧にこのアプリが載る。許可がないと終わらないことがあるので、待たない
+  desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => {});
+  const { response } = await dialog.showMessageBox({ type: 'none', title: APP_NAME, message: tr('screen.ask'), detail: tr('screen.ask.about'), buttons: [tr('screen.open'), tr('cancel')], defaultId: 0, cancelId: 1, noLink: true });
+  if (response === 0) await shell.openExternal(SCREEN_SETTINGS);
+}
+ipcMain.handle('screen:state', (e) => (editorOf(e) ? screenAllowed() : null));
+ipcMain.on('screen:settings', (e) => { if (MAC && editorOf(e)) shell.openExternal(SCREEN_SETTINGS); });
+
 // 選んだウィンドウか四角形の範囲を撮って、編集を始める
 async function capture(byWindow) {
   if (capturing) return;
   capturing = true;
+  if (!screenAllowed()) {
+    try { await askScreen(); } catch (err) { console.warn(err); } finally { capturing = false; }
+    return;
+  }
   const hidden = [...editors.values()].map((s) => s.win).filter((w) => w.isVisible() && !w.isMinimized()); // 自分のウィンドウは写さない
   const restore = () => hidden.forEach((w) => { if (!w.isDestroyed()) w.showInactive(); });
   try {
@@ -200,6 +229,7 @@ function select(targets) {
         ...display.bounds, show: false, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
         skipTaskbar: true, alwaysOnTop: true, hasShadow: false, thickFrame: false, roundedCorners: false,
         enableLargerThanScreen: true, backgroundColor: '#000000', title: APP_NAME, webPreferences,
+        ...(MAC && { type: 'panel', acceptFirstMouse: true }), // ほかのアプリの全画面表示の上にも出し、どのモニターでも最初のクリックから選べるようにする
       });
       win.setAlwaysOnTop(true, 'screen-saver');
       win.setBounds(display.bounds); // 倍率の違うモニターでは作成時の指定だけだとずれることがある
@@ -273,7 +303,9 @@ function stamp() {
 
 ipcMain.on('editor:state', (e, { dirty, open }) => {
   const s = editorOf(e);
-  if (s) Object.assign(s, { dirty: !!dirty, open: !!open });
+  if (!s) return;
+  Object.assign(s, { dirty: !!dirty, open: !!open });
+  if (MAC) s.win.setDocumentEdited(s.dirty);
 });
 ipcMain.on('window:new', (e) => { if (editorOf(e)) createEditor(); });
 
@@ -415,7 +447,7 @@ function setTaskbarMenu() {
 // ウィンドウをすべて閉じても常駐する。ウィンドウがないとタスクバーのアイコンも消えるので、同じ操作をここにも置く
 let tray = null;
 function showTray() {
-  tray = new Tray(path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png'));
+  tray = new Tray(path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : MAC ? 'trayTemplate.png' : 'icon.png'));
   tray.setToolTip(APP_NAME);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: tr('newWindow'), click: () => createEditor() },
@@ -423,13 +455,41 @@ function showTray() {
     { type: 'separator' },
     { label: tr('quit'), click: () => app.quit() },
   ]));
-  tray.on('click', () => {
-    const last = [...editors.values()].pop()?.win;
-    if (!last) return createEditor();
-    if (last.isMinimized()) last.restore();
-    last.show();
-    last.focus();
-  });
+  if (!MAC) tray.on('click', showLast); // Mac ではクリックでメニューが開く
+}
+
+// ---------- Mac のメニューバーと Dock ----------
+
+// 編集画面に操作を頼む。文字の入力欄を使っているときは、編集画面が入力欄の操作として送り返す
+const EDITS = ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'];
+function command(name) {
+  const win = BrowserWindow.getFocusedWindow();
+  if (win && editors.has(win.webContents.id)) return win.webContents.send('command', name);
+  if (EDITS.includes(name)) return Menu.sendActionToFirstResponder(`${name}:`); // ファイルを選ぶ画面など、macOS が出す画面の入力欄
+  if (name === 'open' && !editors.size) { const w = createEditor(); w.webContents.once('did-finish-load', () => w.webContents.send('command', name)); }
+}
+ipcMain.on('edit', (e, name) => { if (MAC && editorOf(e) && EDITS.includes(name)) e.sender[name](); });
+function setMacMenus() {
+  const item = (key, accelerator, name) => ({ label: tr(key), accelerator, click: () => command(name) }), line = { type: 'separator' };
+  const starts = () => [{ label: tr('newWindow'), accelerator: 'Cmd+N', click: () => createEditor() }, ...COMMANDS.map(([key, option]) => ({ label: tr(key), click: () => openRequest(option) }))];
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: APP_NAME, submenu: [
+      { role: 'about', label: tr('menu.about') }, line, item('menu.settings', 'Cmd+,', 'settings'), line,
+      { role: 'hide', label: tr('menu.hide') }, { role: 'hideOthers', label: tr('menu.hideOthers') }, { role: 'unhide', label: tr('menu.unhide') }, line,
+      { role: 'quit', label: tr('menu.quit') },
+    ] },
+    { label: tr('menu.file'), submenu: [
+      ...starts(), line, item('menu.open', 'Cmd+O', 'open'), line,
+      item('saveProject', 'Shift+Cmd+S', 'saveProject'), item('saveImage', 'Cmd+S', 'saveImage'), line, { role: 'close', label: tr('menu.close') },
+    ] },
+    { label: tr('menu.edit'), submenu: [
+      item('undo', 'Cmd+Z', 'undo'), item('redo', 'Shift+Cmd+Z', 'redo'), line,
+      item('menu.cut', 'Cmd+X', 'cut'), item('menu.copy', 'Cmd+C', 'copy'), item('copyImage', 'Shift+Cmd+C', 'copyImage'), item('menu.paste', 'Cmd+V', 'paste'), item('menu.selectAll', 'Cmd+A', 'selectAll'),
+    ] },
+    { role: 'windowMenu', label: tr('menu.window'), submenu: [{ role: 'minimize', label: tr('menu.minimize') }, { role: 'zoom', label: tr('menu.zoom') }, line, { role: 'front', label: tr('menu.front') }] },
+  ]));
+  app.dock.setMenu(Menu.buildFromTemplate(starts()));
+  if (!app.isPackaged) app.dock.setIcon(path.join(__dirname, 'icon.png'));
 }
 
 // ---------- 画像ファイルの「プログラムから開く」 ----------
@@ -491,6 +551,17 @@ async function openRequest(file) {
 }
 const requestFrom = (argv) => (COMMANDS.find((c) => argv.includes(c[1]))?.[1] || fileFrom(argv));
 
+// Mac では、Finder で開いたファイルは引数ではなくこのイベントで届く。準備ができる前にも届くので、ためておく
+let started = false;
+const waiting = [];
+app.on('open-file', (e, file) => {
+  e.preventDefault();
+  if (!canOpen(file)) return;
+  if (started) openAgain(file); else waiting.push(file);
+});
+// Dock のアイコンをクリックしたとき
+app.on('activate', (_e, visible) => { if (started && !visible && !capturing) showLast(); });
+
 app.commandLine.appendSwitch('disable-component-update'); // 外部と通信しない
 
 if (!app.requestSingleInstanceLock({ file: requestFrom(process.argv) })) app.quit();
@@ -504,11 +575,15 @@ else {
   app.whenReady().then(async () => {
     app.setAppUserModelId(APP_ID);
     if (process.platform === 'win32') setTaskbarMenu();
+    if (MAC) setMacMenus();
     session.defaultSession.setSpellCheckerLanguages([]);
     session.defaultSession.setSpellCheckerEnabled(false); // 辞書のダウンロードを止める
     await loadRecent();
     showTray();
-    await openRequest(requestFrom(process.argv));
+    started = true;
+    const [first, ...rest] = waiting;
+    rest.forEach((file) => createEditor(file));
+    await openRequest(first || requestFrom(process.argv));
     if (!editors.size && !capturing) app.quit(); // 画像がない、撮影を中止した、というだけなら常駐しない
   });
 }

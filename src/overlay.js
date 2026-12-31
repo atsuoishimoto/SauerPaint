@@ -39,7 +39,7 @@ function draw() {
   loupe();
 }
 function label(text, x, y, center) {
-  ctx.font = `${14 * u}px "Yu Gothic UI", "Meiryo", sans-serif`;
+  ctx.font = `${14 * u}px "Yu Gothic UI", "Meiryo", "Hiragino Sans", sans-serif`;
   ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 20 * u;
   if (center) x -= w / 2;
@@ -65,7 +65,7 @@ function loupe() { // カーソルのまわりを拡大する
 
 addEventListener('pointerdown', (e) => {
   if (!img) return;
-  if (e.button === 2) return api.overlayDone(null);
+  if (e.button === 2 || (MAC && e.ctrlKey)) return api.overlayDone(null);
   if (e.button !== 0) return;
   cv.setPointerCapture(e.pointerId);
   start = cur = toPx(e); draw();

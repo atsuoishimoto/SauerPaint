@@ -563,7 +563,7 @@ let fonts = [];
 async function loadFonts() {
   if (fonts.length) return;
   try { fonts = [...new Set((await queryLocalFonts()).map((f) => cleanFont(f.family)))].filter((f) => f && f[0] !== '@' && f[0] !== '.').sort((a, b) => a.localeCompare(b, LANG)); } catch (err) { console.warn(err); }
-  if (!fonts.length) fonts = ['Meiryo', 'MS Gothic', 'MS Mincho', 'Yu Gothic', 'Yu Mincho', 'Arial', 'Consolas', 'Segoe UI', 'Times New Roman'];
+  if (!fonts.length) fonts = MAC ? ['Hiragino Sans', 'Hiragino Mincho ProN', 'Hiragino Maru Gothic ProN', 'Arial', 'Helvetica Neue', 'Menlo', 'Times New Roman'] : ['Meiryo', 'MS Gothic', 'MS Mincho', 'Yu Gothic', 'Yu Mincho', 'Arial', 'Consolas', 'Segoe UI', 'Times New Roman'];
   if (base) buildProps();
 }
 for (const type of ['pointerup', 'keydown']) addEventListener(type, () => loadFonts(), { once: true, capture: true });
@@ -657,7 +657,7 @@ function reorder(to) {
 }
 
 // 右クリックメニュー
-const ORDER = [['front', tr('order.front'), 'Ctrl+Shift+]'], ['up', tr('order.up'), 'Ctrl+]'], ['down', tr('order.down'), 'Ctrl+['], ['back', tr('order.back'), 'Ctrl+Shift+[']];
+const ORDER = [['front', tr('order.front'), tr('order.front.key')], ['up', tr('order.up'), tr('order.up.key')], ['down', tr('order.down'), tr('order.down.key')], ['back', tr('order.back'), tr('order.back.key')]];
 const menu = $('menu');
 function openMenu(x, y) {
   menu.innerHTML = ORDER.map(([to, name, key]) =>
@@ -970,7 +970,7 @@ ta.addEventListener('input', layoutText);
 ta.addEventListener('keydown', (e) => {
   e.stopPropagation();
   if (e.isComposing) return; // 日本語変換中のEnterやEscは変換の操作
-  if (e.key === 'Escape' || (e.key === 'Enter' && e.ctrlKey)) { e.preventDefault(); finishText(); view.focus(); }
+  if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || (MAC && e.metaKey)))) { e.preventDefault(); finishText(); view.focus(); }
 });
 
 // ---------- マウス操作 ----------
@@ -991,7 +991,7 @@ view.addEventListener('pointerdown', (e) => {
   const p = at(e);
   view.setPointerCapture(e.pointerId);
   if (e.button === 1 || (e.button === 0 && spaceDown)) { drag = { mode: 'pan', p, ox, oy }; return; }
-  if (e.button !== 0) return;
+  if (e.button !== 0 || (MAC && e.ctrlKey)) return; // Mac では Control + クリックが右クリックになる
   const h = handleAt(p);
   if (tool === 'crop') {
     const c = cropDraft, inside = p.x > c.x && p.y > c.y && p.x < c.x + c.w && p.y < c.y + c.h;
@@ -1162,8 +1162,9 @@ stage.addEventListener('wheel', (e) => {
   if (!base) return;
   finishText();
   const p = at(e);
-  if (e.ctrlKey) return zoomTo(zoom * Math.exp(-e.deltaY * 0.0015), p.sx, p.sy), zoomLabel();
-  if (e.shiftKey) ox -= e.deltaY; else { ox -= e.deltaX; oy -= e.deltaY; }
+  // Mac では、トラックパッドのピンチが Ctrl つきの小さな動きとして届き、Shift を押すと横の動きに変わって届く
+  if (e.ctrlKey || (MAC && e.metaKey)) return zoomTo(zoom * Math.exp(-e.deltaY * (MAC && e.ctrlKey ? 0.01 : 0.0015)), p.sx, p.sy), zoomLabel();
+  if (e.shiftKey) ox -= MAC ? e.deltaX + e.deltaY : e.deltaY; else { ox -= e.deltaX; oy -= e.deltaY; }
   fitted = false;
   draw();
 }, { passive: false });
@@ -1206,9 +1207,10 @@ addEventListener('keydown', (e) => {
       z: e.shiftKey ? redo : undo, y: redo, s: e.shiftKey ? saveProject : saveImage, o: e.shiftKey ? () => recentMenu(true) : openFile, n: api.newWindow,
       c: e.shiftKey ? copyImage : copySelected, v: paste, '0': fitView, '1': actual,
       '=': () => setZoom(zoom * 1.25), '+': () => setZoom(zoom * 1.25), ';': () => setZoom(zoom * 1.25), '-': () => setZoom(zoom / 1.25),
-      a: () => { setTool('select'); sel = new Set(doc.shapes.flatMap((s, i) => (editable(s) ? [i] : []))); refresh(); },
+      a: selectAll,
       d: () => { if (sel.size) addShapes(JSON.parse(JSON.stringify(picked())), 16, true); },
-      ']': () => reorder('up'), '[': () => reorder('down'), '}': () => reorder('front'), '{': () => reorder('back'),
+      ']': () => reorder(MAC && e.shiftKey ? 'front' : 'up'), '[': () => reorder(MAC && e.shiftKey ? 'back' : 'down'), // Mac では Shift を押しても ] のまま届く配列がある
+      '}': () => reorder('front'), '{': () => reorder('back'),
     };
     const fn = map[k];
     if (!fn || (field && 'acvzy'.includes(k)) || (!base && !'nov'.includes(k))) return;
@@ -1241,6 +1243,16 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { if (e.key === ' ') { spaceDown = false; view.style.cursor = 'default'; } });
 
+function selectAll() { setTool('select'); sel = new Set(doc.shapes.flatMap((s, i) => (editable(s) ? [i] : []))); refresh(); }
+// Mac のメニューバーから選んだとき。キー操作はここより先に上の keydown が受け取り、受け取らなかったものだけがメニューに届く
+api.onCommand((name) => {
+  const field = document.activeElement.matches('textarea, input:not([type=range], [type=checkbox], [type=color])');
+  if (field && ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'].includes(name)) return api.edit(name);
+  const fn = { open: openFile, settings: openSettings, saveProject, saveImage, copyImage, undo, redo, copy: copySelected, paste, selectAll }[name];
+  if (!fn || drag || document.querySelector('dialog[open]') || (!base && !['open', 'settings', 'paste'].includes(name))) return;
+  fn();
+});
+
 async function openFile() { openItem(await api.openFile()); }
 
 // 設定画面
@@ -1260,8 +1272,11 @@ function showOpenWith(state) {
 async function openSettings() {
   finishText(); finishPath();
   $('settings-msg').textContent = '';
-  showShortcuts(await api.shortcuts());
-  showOpenWith(await api.openWith('state'));
+  if (MAC) $('screen-state').textContent = tr(await api.screenAllowed() ? 'screen.allowed' : 'screen.denied');
+  else {
+    showShortcuts(await api.shortcuts());
+    showOpenWith(await api.openWith('state'));
+  }
   if (!settingsBox.open) settingsBox.showModal();
 }
 for (const kind of ['start', 'desktop']) {
@@ -1286,6 +1301,7 @@ for (const action of ['add', 'remove']) {
     $('settings-close').focus();
   });
 }
+$('screen-open').addEventListener('click', () => api.openScreenSettings());
 settingsBox.addEventListener('keydown', (e) => e.stopPropagation()); // 図形の操作には使わない
 $('settings-close').addEventListener('click', () => settingsBox.close());
 
