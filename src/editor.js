@@ -13,6 +13,7 @@ const TOOLS = [
   ['pen', tr('tool.pen'), 'P', 'M3 17c4-12 7-12 8-5s4 6 10-5'],
   ['marker', tr('tool.marker'), 'H', 'M4 20h16M7 15l8-11 4 3-8 10H7z'],
   ['text', tr('tool.text'), 'T', 'M5 7V4h14v3M12 4v16M9 20h6'],
+  ['balloon', tr('tool.balloon'), 'S', 'M4 4h16v11h-8l-6 5v-5H4z'],
   ['mosaic', tr('tool.mosaic'), 'M', 'M4 4h16v16H4zM4 12h16M12 4v16M4 8h8M12 16h8M8 4v8M16 12v8'],
   ['image', tr('tool.image'), 'I', 'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 4M15.5 9h.01'],
 ];
@@ -43,22 +44,24 @@ let zoom = 1, ox = 0, oy = 0;       // 画面(CSS px) = 画像 * zoom + o
 let fitted = true, pasteShift = 0;
 // 色・太さ・文字サイズは全ツール共通、それ以外は図形の種類ごとに直前の設定を覚える
 const SHARED = ['color', 'width', 'size'];
+const WORDED = ['text', 'balloon'], FRAMED = ['rect', 'balloon']; // 文字の入る図形と、枠線と背景を両方なしにはできない図形
 const style = { color: '#ff0000', width: 4, size: 28, by: {}, ...settings.style };
 style.by ??= {};
 function styleFor(type) {
   const s = { color: type === 'marker' ? '#ffff00' : style.color, width: style.width, opacity: 100, fill: false };
   if (type === 'text') Object.assign(s, { size: style.size, font: '', bold: true, italic: false, bg: null, border: null, borderWidth: 2, radius: 0 });
   if (type === 'rect') Object.assign(s, { radius: 0, border: style.color, bg: null });
+  if (type === 'balloon') Object.assign(s, { color: '#000000', size: style.size, font: '', bold: true, italic: false, bg: '#ffffff', border: style.color, radius: 12 });
   if (HEADED.includes(type)) Object.assign(s, { start: 'none', end: type === 'arrow' ? 'triangle' : 'none', headSize: 100 });
   if (type === 'image') return { color: '#e5262b', width: 4, opacity: 100, fill: true, border: null, borderWidth: 2, radius: 0 }; // 貼るときは必ず素のまま
   Object.assign(s, style.by[type]);
   if (type === 'mosaic') Object.assign(s, { fill: true, opacity: 100 });
-  if (type === 'rect') { s.fill = false; if (!s.border && !s.bg) s.border = style.color; }
+  if (FRAMED.includes(type)) { s.fill = false; if (!s.border && !s.bg) s.border = style.color; }
   return s;
 }
 const usesKey = (type, k) => ({
-  size: type === 'text', font: type === 'text', bold: type === 'text', italic: type === 'text', radius: ['rect', 'text', 'image'].includes(type), bg: type === 'text' || type === 'rect',
-  border: ['text', 'image', 'rect'].includes(type), borderWidth: type === 'text' || type === 'image', fill: FILLABLE.includes(type), closed: type === 'bezier',
+  size: WORDED.includes(type), font: WORDED.includes(type), bold: WORDED.includes(type), italic: WORDED.includes(type), radius: ['rect', 'text', 'image', 'balloon'].includes(type), bg: ['text', 'rect', 'balloon'].includes(type),
+  border: ['text', 'image', 'rect', 'balloon'].includes(type), borderWidth: type === 'text' || type === 'image', fill: FILLABLE.includes(type), closed: type === 'bezier',
   start: HEADED.includes(type), end: HEADED.includes(type), headSize: HEADED.includes(type),
   opacity: type !== 'mosaic', color: !['mosaic', 'image', 'rect'].includes(type), width: !['text', 'image'].includes(type),
 })[k];
@@ -390,6 +393,7 @@ function activeHandles() {
     ...s.nodes.map((n, i) => [`n${i}`, n.x, n.y]),
     ...s.nodes.flatMap((n, i) => [['i', n.ix, n.iy], ['o', n.ox, n.oy]].filter(([, x, y]) => x !== n.x || y !== n.y).map(([k, x, y]) => [k + i, x, y])),
   ];
+  if (s.tip) return [['tip', ...s.tip], ...handlesOf(bounds(s))];
   return handlesOf(bounds(s), s.type === 'text');
 }
 
@@ -419,6 +423,7 @@ function paint() {
     const n = path.shape.nodes, h = path.hover;
     extra = h && !drag ? { ...path.shape, nodes: [...n, corner(h.x, h.y)] } : path.shape;
   }
+  if (editing?.style.type === 'balloon') extra = { ...editing.style, ...bounds({ ...editing.style, text: ta.value }), text: '' }; // 文字は入力欄が見せる
   drawLayers(ctx, doc, base, { extra, skip: doc.shapes[editing?.index] });
   ctx.restore();
 
@@ -441,7 +446,7 @@ function paint() {
   for (const [k, x, y] of marks) {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2f7fd6'; ctx.lineWidth = 1.5 * u;
     ctx.beginPath();
-    if (/^[io]\d/.test(k)) ctx.arc(x, y, 4 * u, 0, 7); else ctx.rect(x - 4.5 * u, y - 4.5 * u, 9 * u, 9 * u);
+    if (k === 'tip' || /^[io]\d/.test(k)) ctx.arc(x, y, 4 * u, 0, 7); else ctx.rect(x - 4.5 * u, y - 4.5 * u, 9 * u, 9 * u);
     ctx.fill(); ctx.stroke();
   }
 }
@@ -497,13 +502,13 @@ const picked = () => [...sel].sort((a, b) => a - b).map((i) => doc.shapes[i]);
 
 let propsKey = '';
 let target = 'color'; // 色ボタンで変える対象。文字では color / bg / border、四角では bg / border
-const HINTS = { select: tr('hint.select'), bezier: tr('hint.bezier') };
+const HINTS = { select: tr('hint.select'), bezier: tr('hint.bezier'), balloon: tr('hint.balloon') };
 function buildProps() {
   const list = picked(), types = list.length ? list.map((s) => s.type) : [tool];
   const any = (k) => tool !== 'crop' && types.some((t) => TOOLS.some((x) => x[0] === t) && t !== 'select' && usesKey(t, k));
   const cur = list[0] || styleFor(tool);
   const all = (t) => types.every((x) => x === t);
-  const targets = [['color', tr(types.includes('text') ? 'color.text' : 'color.line')], ['bg', tr('color.bg')], ['border', tr('color.border')]].filter(([k]) => any(k));
+  const targets = [['color', tr(types.some((t) => WORDED.includes(t)) ? 'color.text' : 'color.line')], ['bg', tr('color.bg')], ['border', tr('color.border')]].filter(([k]) => any(k));
   if (!targets.some(([k]) => k === target)) target = any('border') && !any('color') ? 'border' : 'color';
   const keys = ['opacity', 'font', 'size', 'bold', 'italic', 'width', 'borderWidth', 'radius', 'fill', 'closed', 'start', 'end', 'headSize'];
   const layerIds = doc.layers.map((l) => l.id + l.name).join();
@@ -524,7 +529,7 @@ function buildProps() {
     if (any('font')) h += `<label>${tr('prop.font')}<select id="p-font"></select></label>`;
     if (any('size')) h += `<label>${tr('prop.size')}<input type="number" id="p-size" min="6" max="400"></label>`;
     if (any('bold')) h += `<div class="ticks">${tick('bold', tr('prop.bold'))}${tick('italic', tr('prop.italic'))}</div>`;
-    if (any('width')) h += range('width', tr(all('mosaic') ? 'prop.grain' : all('rect') ? 'prop.borderWidth' : 'prop.width'), 1, 24);
+    if (any('width')) h += range('width', tr(all('mosaic') ? 'prop.grain' : types.every((t) => FRAMED.includes(t)) ? 'prop.borderWidth' : 'prop.width'), 1, 24);
     if (any('borderWidth')) h += range('borderWidth', tr('prop.borderWidth'), 1, 24);
     if (any('radius')) h += range('radius', tr('prop.radius'), 0, 100);
     if (any('fill')) h += tick('fill', tr('prop.fill'));
@@ -533,6 +538,7 @@ function buildProps() {
     if (list.length) {
       h += `<label>${tr('layer')}<select id="p-layer"></select></label><button id="p-del" class="block" title="Delete">${tr('delete')}</button>`;
       if (all('image')) h += `<button id="p-natural" class="block">${tr('prop.natural')}</button><span class="hint">${tr('hint.image')}</span>`;
+      if (list.length === 1 && all('balloon')) h += `<span class="hint">${tr('hint.tail')}</span>`;
       if (list.length === 1 && all('bezier')) h += `<span class="hint">${tr('hint.nodes')}</span>`;
     } else if (HINTS[tool]) h += `<span class="hint">${HINTS[tool]}</span>`;
     $('props').innerHTML = h;
@@ -577,11 +583,11 @@ function fillFonts(select, now) {
 let styleBefore = null; // スライダーを動かしている間は履歴を1つにまとめる
 function setStyle(k, v, final = true) {
   const type = sel.size ? picked()[0].type : tool;
-  // 四角の枠線と背景を両方なしにすると見えなくなるので、最後の1つは消さない
-  const vanish = (s) => s.type === 'rect' && !v && (k === 'bg' ? !s.border : k === 'border' && !s.bg);
+  // 四角と吹き出しの枠線と背景を両方なしにすると見えなくなるので、最後の1つは消さない
+  const vanish = (s) => FRAMED.includes(s.type) && !v && (k === 'bg' ? !s.border : k === 'border' && !s.bg);
   if ((sel.size ? picked() : [{ ...styleFor(tool), type: tool }]).every(vanish)) return say(tr('rect.needsOne'));
-  if (type === 'rect' && k === 'border' && v) { style.color = v; delete style.by.rect?.border; } // 枠線の色はほかの図形と共通
-  else if (SHARED.includes(k) && !(k === 'color' && type === 'marker')) style[k] = v;
+  if (FRAMED.includes(type) && k === 'border' && v) { style.color = v; delete style.by[type]?.border; } // 枠線の色はほかの図形と共通
+  else if (SHARED.includes(k) && !(k === 'color' && (type === 'marker' || type === 'balloon'))) style[k] = v;
   else if (k !== 'closed' && type !== 'image') style.by[type] = { ...style.by[type], [k]: v };
   api.saveSetting('style', style);
   if (editing) { editing.style[k] = v; layoutText(); }
@@ -733,7 +739,7 @@ function addShapes(list, shift, keepLayer) {
 const ICON = {
   visible: 'M2 12c5-8 15-8 20 0c-5 8-15 8-20 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', locked: 'M5 11h14v9H5zM8 11V7a4 4 0 0 1 8 0v4',
 };
-const labelOf = (s) => (s.type === 'text' ? tr('layer.text', { text: s.text.split('\n')[0] }) : TOOLS.find((t) => t[0] === s.type)[1]);
+const labelOf = (s) => (s.type === 'balloon' && s.text ? tr('layer.balloon', { text: s.text.split('\n')[0] }) : s.type === 'text' ? tr('layer.text', { text: s.text.split('\n')[0] }) : TOOLS.find((t) => t[0] === s.type)[1]);
 let layersKey = '';
 // レイヤー欄のいちばん下。元画像とキャンバス
 const basis = document.createElement('div');
@@ -930,18 +936,36 @@ function dragNode(s, d, p, alt) {
 
 // ---------- 文字入力 ----------
 
-function startText(x, y, index = -1) {
+// 描いたばかりの吹き出しのしっぽ。左下に出し、キャンバスの下に出てしまうときは左上にする
+function firstTip(s) {
+  const b = bounds(s), long = Math.max(s.size, s.h * 0.4), under = b.y + b.h + long, c = doc.crop;
+  return [b.x + b.w * 0.2, under > c.y + c.h && b.y - long >= c.y ? b.y - long : under];
+}
+// before は、吹き出しを描いてすぐ文字を入れるときの、描く前の状態。描くことと文字の入力を1回で元に戻せるようにする
+function startText(x, y, index = -1, before = null) {
   const s = index >= 0 ? doc.shapes[index] : null;
   sel.clear();
-  editing = { index, x, y, style: s ? { ...s } : styleFor('text'), before: snap() };
+  editing = { index, x, y, style: s ? { ...s } : styleFor('text'), before: before || snap(), fresh: !!before };
   ta.value = s ? s.text : '';
   ta.hidden = false;
+  ta.classList.toggle('wrap', editing.style.type === 'balloon');
   layoutText();
   refresh();
   setTimeout(() => ta.focus());
 }
 function layoutText() {
   const t = editing.style, m = textSize({ ...t, text: ta.value || ' ' }), p = textPad(t), boxed = t.bg || t.border;
+  if (t.type === 'balloon') {
+    if (editing.fresh) t.tip = firstTip({ ...t, text: ta.value }); // 本体が広がっても、しっぽが隠れないようにする
+    const b = balloonBody({ ...t, text: ta.value }), h = b.lines.length * t.size * LINE_H;
+    Object.assign(ta.style, {
+      left: `${(b.x + b.pad) * zoom + ox}px`, top: `${(b.y + (b.h - h) / 2) * zoom + oy}px`, width: `${(b.w - b.pad * 2) * zoom}px`, height: `${h * zoom + 2}px`,
+      padding: '0', fontSize: `${t.size * zoom}px`, fontFamily: familyOf(t), fontWeight: weightOf(t), fontStyle: t.italic ? 'italic' : 'normal',
+      color: t.color, background: 'none', opacity: (t.opacity ?? 100) / 100, borderRadius: '0', boxShadow: 'none',
+    });
+    ta.scrollTop = 0;
+    return draw();
+  }
   const half = t.border ? t.borderWidth * zoom / 2 : 0;
   Object.assign(ta.style, {
     left: `${(editing.x - p.x) * zoom + ox}px`, top: `${(editing.y - p.y) * zoom + oy}px`,
@@ -958,11 +982,11 @@ function finishText() {
   editing = null;
   ta.hidden = true;
   if (e.index >= 0) {
-    if (text) Object.assign(doc.shapes[e.index], e.style, { text });
+    if (text || e.style.type === 'balloon') Object.assign(doc.shapes[e.index], e.style, { text });
     else doc.shapes.splice(e.index, 1);
   }
   const index = e.index < 0 && text ? pushShape({ ...e.style, type: 'text', x: e.x, y: e.y, text }) : e.index;
-  sel = new Set(text ? [index] : []);
+  sel = new Set(text || e.style.type === 'balloon' ? [index] : []);
   commit(e.before);
   refresh();
 }
@@ -986,7 +1010,7 @@ const CURSORS = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: '
 
 view.addEventListener('pointerdown', (e) => {
   if (!base) return;
-  if (editing) { finishText(); view.focus(); if (tool === 'text') return; }
+  if (editing) { finishText(); view.focus(); if (WORDED.includes(tool)) return; }
   view.focus();
   const p = at(e);
   view.setPointerCapture(e.pointerId);
@@ -1038,7 +1062,7 @@ view.addEventListener('pointerdown', (e) => {
   if (tool === 'bezier') return pathDown(p);
   const s = { type: tool, ...styleFor(tool), layer: current().id };
   if (POINTS.includes(tool)) s.pts = isTwo(s) ? [[p.x, p.y], [p.x, p.y]] : [[p.x, p.y]];
-  else Object.assign(s, { x: p.x, y: p.y, w: 0, h: 0 });
+  else Object.assign(s, { x: p.x, y: p.y, w: 0, h: 0 }, tool === 'balloon' && { tip: [p.x, p.y], text: '' });
   drag = { mode: 'new', p, shape: s, before };
   refresh();
 });
@@ -1096,6 +1120,7 @@ view.addEventListener('pointermove', (e) => {
       if (s.type === 'marker' && e.shiftKey) { const q = snapAngle(s.pts[0], p); s.pts = [s.pts[0], [q.x, q.y]]; }
       else { const l = s.pts[s.pts.length - 1]; if (Math.hypot(p.x - l[0], p.y - l[1]) * zoom > 2) s.pts.push([p.x, p.y]); }
     } else Object.assign(s, boxFrom(drag.p, p, e.shiftKey));
+    if (s.tip) s.tip = firstTip(s);
     return draw();
   }
   if (drag.mode === 'move') {
@@ -1108,6 +1133,7 @@ view.addEventListener('pointermove', (e) => {
   if (drag.mode === 'size') {
     const s = doc.shapes[drag.i];
     if (s.nodes) dragNode(s, drag, p, e.altKey);
+    else if (drag.h === 'tip') s.tip = [p.x, p.y];
     else if (typeof drag.h === 'number') {
       const q = e.shiftKey ? snapAngle(drag.orig.pts[1 - drag.h], p) : p;
       s.pts[drag.h] = [q.x, q.y];
@@ -1117,7 +1143,7 @@ view.addEventListener('pointermove', (e) => {
   if (drag.mode === 'marquee') {
     const r = drag.rect = boxFrom(drag.p, p);
     sel = new Set(drag.keep);
-    doc.shapes.forEach((s, i) => { const b = bounds(s); if (editable(s) && b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h) sel.add(i); });
+    doc.shapes.forEach((s, i) => { const b = bounds(s); if (editable(s) && b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h && (!s.tip || (s.tip[0] >= r.x && s.tip[1] >= r.y && s.tip[0] <= r.x + r.w && s.tip[1] <= r.y + r.h))) sel.add(i); });
     return refresh();
   }
   const f = drag.from;
@@ -1135,6 +1161,7 @@ function endDrag() {
     const b = bounds(d.shape), dot = d.shape.type === 'pen';
     if (dot || Math.max(b.w, b.h) * zoom > 3) {
       const i = pushShape(d.shape);
+      if (d.shape.type === 'balloon') return startText(0, 0, i, d.before); // 続けて文字を入れる
       // 手書きは続けて描くことが多いので選択しない
       if (d.shape.type !== 'pen' && d.shape.type !== 'marker') sel = new Set([i]);
     }
@@ -1155,7 +1182,7 @@ view.addEventListener('dblclick', (e) => {
     return;
   }
   const i = shapeAt(p);
-  if ( i >= 0 && doc.shapes[i].type === 'text') startText(doc.shapes[i].x, doc.shapes[i].y, i);
+  if (i >= 0 && WORDED.includes(doc.shapes[i].type)) startText(doc.shapes[i].x, doc.shapes[i].y, i);
 });
 stage.addEventListener('wheel', (e) => {
   e.preventDefault();
