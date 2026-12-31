@@ -43,8 +43,15 @@ const ok = (name) => console.log(`ok ${++n} ${name}`);
   ok('メニューバーから編集でき、文字の入力欄では入力欄に効く');
 
   { // Mac の標準の文字でも、レイヤー欄の「キャンバス」の大きさが折り返さず、設定画面の行の高さがそろう
-    const [lines, need, has] = await ed.evaluate(() => { const keep = doc.crop, e = document.querySelector('.basis .size'); doc.crop = { x: 0, y: 0, w: 2880, h: 1800 }; refresh(); const r = document.createRange(); r.selectNodeContents(e); const n = new Set([...r.getClientRects()].map((b) => b.top)).size, w = [e.scrollWidth, e.parentNode.clientWidth]; doc.crop = keep; refresh(); return [n, ...w]; });
-    assert.equal(lines, 1, `キャンバスの大きさが${lines}行になる ${need} / ${has}`);
+    for (const lang of ['ja', 'en']) { // 縦横とも4桁の、いちばん幅を取る数字で確かめる
+      const t = JSON.parse(fs.readFileSync(path.join(src, 'locales', `${lang}.json`), 'utf8')), size = t['canvas.size'].replace('{w}', '8888').replace('{h}', '8888');
+      const got = await ed.evaluate(([size, change]) => {
+        const e = document.querySelector('.basis .size'), b = e.nextElementSibling, keep = [e.textContent, b.textContent]; e.textContent = size; b.textContent = change;
+        const r = document.createRange(); r.selectNodeContents(e); const lines = new Set([...r.getClientRects()].map((x) => x.top)).size;
+        e.style.whiteSpace = 'nowrap'; const need = r.getBoundingClientRect().width, room = e.parentNode.clientWidth - b.offsetWidth - 4; e.style.whiteSpace = ''; [e.textContent, b.textContent] = keep; return { lines, need, room };
+      }, [size, t.change]);
+      console.log(lang, JSON.stringify(got)); assert.equal(got.lines, 1, `${size} が折り返す`);
+    }
     await menu(...['Sauer Paint', '設定…']); await ed.waitForSelector('#settings-box[open]');
     const mids = await ed.evaluate(() => [$('screen-state').closest('.line').firstElementChild, $('screen-state'), $('screen-open')].map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; }));
     assert.ok(Math.max(...mids) - Math.min(...mids) <= 1, mids.join(' ')); await ed.keyboard.press('Escape');
