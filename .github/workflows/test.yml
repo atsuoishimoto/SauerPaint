@@ -79,15 +79,10 @@ jobs:
       - run: npm run package:mac
       - run: npm run test:package
         timeout-minutes: 3
-      - name: Intel版が起動することを確かめる
-        run: npm run test:package -- "dist/Sauer Paint-darwin-x64"
-        timeout-minutes: 3
       - name: zipにまとめる
         run: |
           version=$(node -p "require('./package.json').version")
-          for arch in arm64 x64; do
-            ditto -c -k --keepParent "dist/Sauer Paint-darwin-$arch" "Sauer-Paint-$version-mac-$arch-unsigned.zip"
-          done
+          ditto -c -k --keepParent "dist/Sauer Paint-darwin-arm64" "Sauer-Paint-$version-mac-arm64-unsigned.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: unsigned-mac
@@ -98,5 +93,5 @@ jobs:
       - name: Homebrewのcaskで入れられることを確かめる
         run: |
           version=$(node -p "require('./package.json').version")
-          build/cask.sh "$version" *-mac-arm64*.zip *-mac-x64*.zip --local
+          build/cask.sh "$version" *-mac-arm64*.zip --local
         timeout-minutes: 5

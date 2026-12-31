@@ -8,7 +8,7 @@ Sauer Paint は、スクリーンショットなどの画像に図形や文字�
 
 前提とする環境は次のとおりです。
 
-- 対応する OS は、64 ビット版の Windows 10 と Windows 11、および Electron が対応する macOS です。Mac は Apple シリコンと Intel の両方に対応します。
+- 対応する OS は、64 ビット版の Windows 10 と Windows 11、および Electron が対応する macOS です。Mac は Apple シリコンだけに対応し、Intel の Mac には対応しません。
 - この文書で Windows の機能として説明しているもののうち、Mac で異なる点は 12 章にまとめます。
 - 実行基盤は Electron です。実行時に使う npm パッケージはありません。
 - ソースは JavaScript、HTML、CSS で書き、変換やバンドルの工程を設けません。

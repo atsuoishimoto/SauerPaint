@@ -1,6 +1,6 @@
 # Sauer Paint 0.9.0（試作版）
 
-Windows 10 / 11（64ビット）と Mac 用の画像加工アプリです。スクリーンショットなどの画像に、図形や文字を描き込めます。
+Windows 10 / 11（64ビット）と、Apple シリコンの Mac 用の画像加工アプリです。スクリーンショットなどの画像に、図形や文字を描き込めます。
 
 ## 使い方
 
@@ -112,9 +112,9 @@ Mac での始め方と違いは「[Mac で使う](#mac-で使う)」にありま
 
 ## Mac で使う
 
-Mac版は、実機での確認が済んでいない試作です。
+Mac版は、実機での確認が済んでいない試作です。Apple シリコン（M1 以降）の Mac で動きます。Intel の Mac には対応していません。
 
-Mac版を含む最初のリリースを公開したあとは、[Homebrew](https://brew.sh/) で入れられます。Apple シリコンと Intel のどちらでも同じです。
+Mac版を含む最初のリリースを公開したあとは、[Homebrew](https://brew.sh/) で入れられます。
 
     brew install --cask atsuoishimoto/tap/sauer-paint
     brew upgrade --cask sauer-paint            # 新しい版にする
@@ -122,7 +122,7 @@ Mac版を含む最初のリリースを公開したあとは、[Homebrew](https:
 
 Homebrew を使わないときは、次の手順で入れます。
 
-1. zip を展開します。Apple シリコンの Mac は `mac-arm64`、Intel の Mac は `mac-x64` です。
+1. 名前に `mac-arm64` の付いた zip を展開します。
 2. `Sauer Paint.app` を「アプリケーション」フォルダーに移して開きます。
    リリースで配布する版は、Apple の公証を受けています。自分でビルドした版や、テストのたびに作られる `unsigned` の付いた版は公証を受けていないため、ほかの Mac では最初に「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選ぶ必要があります。
 3. スクリーンショットを撮るときは、「システム設定」の「プライバシーとセキュリティ」の「画面収録」で Sauer Paint をオンにし、起動し直してください。
@@ -161,7 +161,7 @@ Sauer Paint は自由ソフトウェアです。Free Software Foundation が公�
 Mac では次も使います。
 
     npm run test:mac       # Mac だけにある動作のテスト
-    npm run package:mac    # dist/ に Mac 版(Apple シリコン用と Intel 用)を作る
+    npm run package:mac    # dist/ に Mac 版を作る
 
 ### リリース
 

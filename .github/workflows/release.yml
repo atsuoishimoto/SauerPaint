@@ -111,16 +111,12 @@ jobs:
         run: build/notarize-mac.sh
         timeout-minutes: 45
       - name: 起動と撮影を確かめる
-        run: |
-          npm run test:package -- "dist/Sauer Paint-darwin-arm64"
-          npm run test:package -- "dist/Sauer Paint-darwin-x64"
+        run: npm run test:package
         timeout-minutes: 5
       - name: zipにまとめる
         run: |
           version=$(node -p "require('./package.json').version")
-          for arch in arm64 x64; do
-            ditto -c -k --keepParent "dist/Sauer Paint-darwin-$arch" "Sauer-Paint-$version-mac-$arch.zip"
-          done
+          ditto -c -k --keepParent "dist/Sauer Paint-darwin-arm64" "Sauer-Paint-$version-mac-arm64.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: package-mac
@@ -174,9 +170,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release download "$TAG" --pattern '*-mac-*.zip'
+          gh release download "$TAG" --pattern '*-mac-arm64.zip'
           version=${TAG#v}
-          build/cask.sh "$version" "Sauer-Paint-$version-mac-arm64.zip" "Sauer-Paint-$version-mac-x64.zip"
+          build/cask.sh "$version" "Sauer-Paint-$version-mac-arm64.zip"
       - name: tapにpushする
         if: env.HAS_KEY == 'true'
         env:
