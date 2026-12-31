@@ -52,9 +52,89 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  # 証明書で署名し、公証を受けた Mac 版を作る。Secrets が足りなければここで止まり、リリースは作られない。
+  # Secrets は sign_macos という環境に置く。登録のしかたは README.md にある
+  build-mac:
+    runs-on: macos-latest
+    timeout-minutes: 70
+    environment: sign_macos
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: 署名と公証の準備
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD MACOS_SIGNING_IDENTITY MACOS_NOTARY_APPLE_ID MACOS_NOTARY_TEAM_ID MACOS_NOTARY_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::sign_macos 環境に Secrets がありません:$missing"
+            exit 1
+          fi
+          # この実行の間だけ使うキーチェーンに、証明書と公証の認証情報を入れる
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          cert="$RUNNER_TEMP/cert.p12"
+          password=$(openssl rand -base64 24)
+          trap 'rm -f "$cert"' EXIT
+          base64 --decode <<< "$MACOS_CERTIFICATE_P12" > "$cert"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$cert" -P "$MACOS_CERTIFICATE_PASSWORD" -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          if ! security find-identity -v -p codesigning "$keychain" | grep -qF "\"$MACOS_SIGNING_IDENTITY\""; then
+            echo "::error::使える証明書がありません。期限が切れているか、MACOS_SIGNING_IDENTITY の名前が違います"
+            exit 1
+          fi
+          xcrun notarytool store-credentials sauerpaint-notary --keychain "$keychain" \
+            --apple-id "$MACOS_NOTARY_APPLE_ID" --team-id "$MACOS_NOTARY_TEAM_ID" --password "$MACOS_NOTARY_PASSWORD"
+          {
+            echo "MACOS_SIGNING_IDENTITY=$MACOS_SIGNING_IDENTITY"
+            echo "MACOS_NOTARY_PROFILE=sauerpaint-notary"
+            echo "MACOS_NOTARY_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
+      - run: npm run package:mac
+      - name: 公証を受ける
+        run: build/notarize-mac.sh
+        timeout-minutes: 45
+      - name: 起動と撮影を確かめる
+        run: |
+          npm run test:package -- "dist/Sauer Paint-darwin-arm64"
+          npm run test:package -- "dist/Sauer Paint-darwin-x64"
+        timeout-minutes: 5
+      - name: zipにまとめる
+        run: |
+          version=$(node -p "require('./package.json').version")
+          for arch in arm64 x64; do
+            ditto -c -k --keepParent "dist/Sauer Paint-darwin-$arch" "Sauer-Paint-$version-mac-$arch.zip"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-mac
+          path: '*.zip'
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: キーチェーンを消す
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
   release:
     if: github.event_name == 'push'
-    needs: [test, build]
+    needs: [test, build, build-mac]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
