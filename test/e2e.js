@@ -622,7 +622,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await wait(100); assert.equal((await recent()).files[0], at('右 クリック.png'));
   const w3 = await added(() => w2.keyboard.press('ControlOrMeta+n')), w4 = await added(() => w3.click('#new-window')), w5 = await added(() => again());
   assert.equal(await count(), 5);
-  const spots = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getPosition().join())); assert.ok(new Set(spots).size > 1, spots.join(' '));
+  const spots = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getPosition().join())); const room = await app.evaluate(({ screen }) => { const { width, height } = screen.getPrimaryDisplay().workArea; return width >= 1320 + 28 || height >= 780 + 28; }); assert.equal(new Set(spots).size > 1, room, spots.join(' ')); // 画面が狭くてずらせないときは同じ位置になる
   for (const w of [w4, w5]) { await Promise.all([w.waitForEvent('close'), app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).close(), await (await app.browserWindow(w)).evaluate((x) => x.id))]); }
   await again(at('右 クリック.png')); await shows(w3, at('two.png')); assert.equal(await count(), 3); // 空のウィンドウを使う
   // タスクバーの「クリップボードから作成」
