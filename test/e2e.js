@@ -299,7 +299,7 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await range('p-opacity', 50); same(await color(110, 220), [144, 48, 96]);
   await ed.click('.sw[data-c="#ffffff"]'); await range('p-borderWidth', 6 * S); same(await color(100, 220), [144, 176, 224]);
   await range('p-opacity', 100); await range('p-radius', 0);
-  await ed.evaluate((s) => change(() => { doc.shapes.push(cleanShape({ type: 'mosaic', x: 104 * s, y: 204 * s, w: 72 * s, h: 32 * s, width: 24, layer: doc.shapes[0].layer })); }), S);
+  await ed.evaluate((s) => change(() => { doc.shapes.push(cleanShape({ type: 'mosaic', x: 104 * s, y: 204 * s, w: 72 * s, h: 32 * s, width: 24 * s, layer: doc.shapes[0].layer })); }), S);
   { const p = await color(140, 220); assert.ok(p[2] < 20 && p[0] > 60 && p[1] > 60, String(p)); }
   await ed.evaluate(() => { doc.layers.at(-1).opacity = 50; }); { const p = await color(140, 220); assert.ok(p[2] > 60 && p[2] < 130, String(p)); }
   await ed.evaluate(() => { doc.layers.at(-1).opacity = 100; });
