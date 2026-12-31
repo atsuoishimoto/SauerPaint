@@ -116,9 +116,9 @@ Mac版は、実機での確認が済んでいない試作です。
 
 1. zip を展開します。Apple シリコンの Mac は `mac-arm64`、Intel の Mac は `mac-x64` です。
 2. `Sauer Paint.app` を「アプリケーション」フォルダーに移して開きます。
-   Apple の公証を受けていないため、最初は開けません。「システム設定」の「プライバシーとセキュリティ」を開き、「このまま開く」を選んでください。
+   リリースで配布する版は、Apple の公証を受けています。自分でビルドした版や、テストのたびに作られる `unsigned` の付いた版は公証を受けていないため、ほかの Mac では最初に「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選ぶ必要があります。
 3. スクリーンショットを撮るときは、「システム設定」の「プライバシーとセキュリティ」の「画面収録」で Sauer Paint をオンにし、起動し直してください。
-   新しい版に替えると、もう一度許可が必要になることがあります。
+   公証を受けていない版では、新しい版に替えると、もう一度許可が必要になることがあります。
 
 Windows版との違いは次のとおりです。
 
@@ -166,7 +166,45 @@ Mac では次も使います。
 
 テスト、ビルド、起動の確認がすべて成功したときだけ、zipを付けたリリースを公開します。タグとバージョンが違うときは、そこで止まります。`v0.9.1-beta.1` のように `-` を含むタグは、プレリリースになります。
 
-GitHubのActionsの画面で「release」を手動で実行すると、リリースを作らずにビルドだけを試せます。zipは実行結果の画面から7日間ダウンロードできます。
+GitHubのActionsの画面で「release」を手動で実行すると、リリースを作らずにビルドだけを試せます。Mac版の署名と公証も本番と同じように行います。zipは実行結果の画面から7日間ダウンロードできます。
+
+### Mac版の署名と公証
+
+リリースのMac版は、「Developer ID Application」の証明書で署名し、Appleの公証を受けます。必要な値は、リポジトリの `sign_macos` という環境のSecretsに置きます。足りないときや証明書の期限が切れているときは、そこで止まり、Windows版も含めてリリースを作りません。Secretsを直したあと、失敗したジョブだけを再実行できます。通常のテストはSecretsを使いません。
+
+| 名前 | 値 |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | 証明書と秘密鍵を書き出した .p12 を、base64 にしたもの |
+| `MACOS_CERTIFICATE_PASSWORD` | .p12 を書き出すときに付けたパスワード |
+| `MACOS_SIGNING_IDENTITY` | 証明書の名前。`Developer ID Application: 名前 (チームID)` の全体 |
+| `MACOS_NOTARY_APPLE_ID` | Apple Developer Program に登録した Apple Account のメールアドレス |
+| `MACOS_NOTARY_TEAM_ID` | 10文字のチームID |
+| `MACOS_NOTARY_PASSWORD` | 公証用の「アプリ用パスワード」。Apple Account のパスワードではありません |
+
+証明書のあるMacで、次の順に登録します。
+
+1. 「キーチェーンアクセス」の「自分の証明書」で「Developer ID Application」の証明書を右クリックし、.p12 で書き出します。ここでは `~/Desktop/cert.p12` とし、パスワードを付けます。
+2. [Apple Account](https://account.apple.com/) の「サインインとセキュリティ」で、アプリ用パスワードを作ります。
+3. ターミナルで次を実行します。`gh secret set` は値の入力を求めるので、値はコマンドの履歴に残りません。証明書の名前は `security find-identity -v -p codesigning` で確かめられます。
+
+        R=atsuoishimoto/SauerPaint
+        gh api -X PUT repos/$R/environments/sign_macos
+        base64 -i ~/Desktop/cert.p12 | gh secret set MACOS_CERTIFICATE_P12 --env sign_macos --repo $R
+        gh secret set MACOS_CERTIFICATE_PASSWORD --env sign_macos --repo $R
+        gh secret set MACOS_SIGNING_IDENTITY --env sign_macos --repo $R
+        gh secret set MACOS_NOTARY_APPLE_ID --env sign_macos --repo $R
+        gh secret set MACOS_NOTARY_TEAM_ID --env sign_macos --repo $R
+        gh secret set MACOS_NOTARY_PASSWORD --env sign_macos --repo $R
+
+4. `~/Desktop/cert.p12` を消します。
+5. GitHubのActionsの画面で「release」を手動で実行し、`build-mac` が成功することを確かめます。
+6. 実行結果の `package-mac` をMacにダウンロードして展開し、警告なしで開けることと、画面収録を許可してスクリーンショットを撮れることを確かめます。
+
+証明書を更新したら、`MACOS_CERTIFICATE_P12` と `MACOS_CERTIFICATE_PASSWORD` を登録し直します。名前が変わったときは `MACOS_SIGNING_IDENTITY` も直します。
+
+手元のMacで署名だけを試すときは、証明書の名前を渡してビルドします。公証は受けないので、作ったMacでの動作の確認に使います。
+
+    MACOS_SIGNING_IDENTITY="Developer ID Application: 名前 (チームID)" npm run package:mac
 
 ## 設定の保存先
 

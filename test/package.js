@@ -18,6 +18,7 @@ const packed = path.join(dir, ...(MAC ? ['Sauer Paint.app', 'Contents', 'Resourc
   if (MAC) {
     const { execFileSync } = require('child_process'), bundle = path.join(dir, 'Sauer Paint.app');
     execFileSync('codesign', ['--verify', '--deep', '--strict', bundle], { stdio: 'inherit' }); // 署名が壊れていると「壊れているため開けません」になる
+    assert.match(execFileSync('sh', ['-c', 'codesign -dv "$1" 2>&1', 'sh', bundle], { encoding: 'utf8' }), /flags=\S*runtime/); // 公証に必要な hardened runtime
     const plist = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', path.join(bundle, 'Contents', 'Info.plist')], { encoding: 'utf8' }));
     assert.equal(plist.CFBundleIdentifier, 'io.github.atsuoishimoto.sauerpaint');
     assert.deepEqual(plist.CFBundleDocumentTypes.map((t) => t.LSHandlerRank), ['Alternate', 'Owner']);
@@ -35,7 +36,15 @@ const packed = path.join(dir, ...(MAC ? ['Sauer Paint.app', 'Contents', 'Resourc
   const app = await _electron.launch({ executablePath: exe, args: ['--shot-window'], env: { ...process.env, SAUERPAINT_HOME: home } });
   const w = await app.firstWindow(), ended = new Promise((r) => app.process().once('exit', r));
   await w.waitForFunction(() => typeof whole === 'function' && Array.isArray(windows));
-  await w.keyboard.press('Escape').catch(() => {});
+  if (MAC) { // 署名の制限のもとでも、画面を撮って編集を始められる。Enter で画面全体を選ぶ
+    const size = await w.evaluate(() => [img.width, img.height, windows.length]), made = app.waitForEvent('window');
+    await w.keyboard.press('Enter').catch(() => {});
+    const ed = await made; await ed.waitForFunction(() => typeof openPending === 'function' && base);
+    assert.deepEqual(await ed.evaluate(() => [base.width, base.height]), size.slice(0, 2));
+    assert.ok(await ed.evaluate(() => { const d = base.getContext('2d').getImageData(0, 0, base.width, base.height).data; return d.some((v, i) => i % 4 < 3 && v !== d[i % 4]); }), '撮った画面が1色になっている');
+    console.log('撮影した大きさとウィンドウの数:', size.join(' '));
+    await app.evaluate(({ app, BrowserWindow }) => { setTimeout(() => { BrowserWindow.getAllWindows().forEach((b) => b.destroy()); app.quit(); }, 50); });
+  } else await w.keyboard.press('Escape').catch(() => {});
   await ended;
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   console.log(`ok Sauer Paint ${version} が起動する`);
