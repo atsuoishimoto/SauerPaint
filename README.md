@@ -114,6 +114,14 @@ Mac での始め方と違いは「[Mac で使う](#mac-で使う)」にありま
 
 Mac版は、実機での確認が済んでいない試作です。
 
+Mac版を含む最初のリリースを公開したあとは、[Homebrew](https://brew.sh/) で入れられます。Apple シリコンと Intel のどちらでも同じです。
+
+    brew install --cask atsuoishimoto/tap/sauer-paint
+    brew upgrade --cask sauer-paint            # 新しい版にする
+    brew uninstall --cask --zap sauer-paint    # 設定も含めて消す
+
+Homebrew を使わないときは、次の手順で入れます。
+
 1. zip を展開します。Apple シリコンの Mac は `mac-arm64`、Intel の Mac は `mac-x64` です。
 2. `Sauer Paint.app` を「アプリケーション」フォルダーに移して開きます。
    Apple の公証を受けていないため、最初は開けません。「システム設定」の「プライバシーとセキュリティ」を開き、「このまま開く」を選んでください。
@@ -167,6 +175,25 @@ Mac では次も使います。
 テスト、ビルド、起動の確認がすべて成功したときだけ、zipを付けたリリースを公開します。タグとバージョンが違うときは、そこで止まります。`v0.9.1-beta.1` のように `-` を含むタグは、プレリリースになります。
 
 GitHubのActionsの画面で「release」を手動で実行すると、リリースを作らずにビルドだけを試せます。zipは実行結果の画面から7日間ダウンロードできます。
+
+### Homebrewのtap
+
+リリースを公開すると、続けて `cask` ジョブが [homebrew-tap](https://github.com/atsuoishimoto/homebrew-tap) の `Casks/sauer-paint.rb` を新しい版に書き換えます。その前に、公開したzipが公証を受けていることと、`brew install` で入れられることを確かめます。失敗したときはtapを変えません。リリースはそのまま残るので、原因を直してから、このジョブだけを再実行できます。プレリリースのときは動きません。
+
+caskの内容を変えるときは、tapではなく `build/cask.sh` を直します。
+
+tapへの書き込みには、`homebrew-tap` だけに使えるデプロイキーを使います。秘密鍵は、このリポジトリのSecretsの `HOMEBREW_TAP_DEPLOY_KEY` に置きます。ないときは警告を出してtapの更新だけを飛ばします。登録するには、`gh` にログインしたMacのターミナルで次を実行します。鍵は画面に出ず、手元にも残りません。
+
+    (
+      set -e
+      d=$(mktemp -d)
+      trap 'rm -rf "$d"' EXIT
+      ssh-keygen -q -t ed25519 -N '' -C 'SauerPaint release' -f "$d/key"
+      gh repo deploy-key add "$d/key.pub" --allow-write --title 'SauerPaint release' --repo atsuoishimoto/homebrew-tap
+      gh secret set HOMEBREW_TAP_DEPLOY_KEY --repo atsuoishimoto/SauerPaint < "$d/key"
+    )
+
+鍵に期限はありません。やめるときは、`homebrew-tap` の「Settings」の「Deploy keys」で消します。
 
 ## 設定の保存先
 
