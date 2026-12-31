@@ -117,7 +117,6 @@
   "base.replace.title": "元の画像を差し替え",
   "base.replace.file": "ファイルを選んで差し替え",
   "base.replace.clip": "クリップボードの画像に差し替え",
-  "base.replace.ask": "モザイクの位置は変わりません。差し替えたあと、隠したい場所が隠れているか確認してください。\n元の画像を差し替えますか？",
   "base.replaced": "元の画像を差し替えました",
   "canvas": "キャンバス",
   "canvas.size": "キャンバス {w} × {h}",

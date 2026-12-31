@@ -172,7 +172,6 @@ async function replaceBase(blob) {
     console.warn(err);
     return say(tr('image.unreadable'));
   }
-  if (doc.shapes.some((s) => s.type === 'mosaic') && !confirm(tr('base.replace.ask'))) return;
   finishText(); finishPath();
   if (tool !== 'select') setTool('select');
   change(() => {

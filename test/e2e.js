@@ -399,12 +399,12 @@ const JP = /[\u3040-\u30ff\u4e00-\u9fff]/;
   await key('Control+z'); assert.deepEqual(await ed.evaluate(() => [base.width, base.height, doc.crop.w, doc.crop.h]), [...oldSize, ...oldSize]);
   await key('Control+y'); assert.deepEqual(await ed.evaluate(() => [base.width, doc.crop.w, doc.crop.h]), [300, 300, 200]);
   assert.equal(await ed.evaluate(() => bases.size), 2);
-  // クリップボードから。モザイクがあれば確認する
-  const asked = []; const onDialog = (d) => { asked.push(d.message()); (asked.length === 1 ? d.dismiss() : d.accept()); }; ed.on('dialog', onDialog);
+  // クリップボードから。モザイクがあっても確認せずに差し替える
+  const asked = []; const onDialog = (d) => { asked.push(d.message()); d.dismiss(); }; ed.on('dialog', onDialog);
   await ed.evaluate(() => change(() => { doc.shapes.push({ ...cleanShape({ type: 'mosaic', x: 10, y: 10, w: 40, h: 40, width: 4 }), layer: doc.layers[0].id }); }));
   const blue = await image(400, 260, '#0000ff'); await ed.evaluate((b) => api.copyImage(new Uint8Array(b)), blue); await wait(200);
-  for (const w of [300, 400]) { await ed.click('[data-act=replace]'); await ed.click('#menu [data-base=clip]'); await wait(400); assert.equal(await ed.evaluate(() => base.width), w); }
-  assert.equal(asked.length, 2); ed.off('dialog', onDialog);
+  await ed.click('[data-act=replace]'); await ed.click('#menu [data-base=clip]'); await ed.waitForFunction(() => base.width === 400);
+  assert.deepEqual(asked, []); ed.off('dialog', onDialog);
   assert.deepEqual((await rgba(20, 20)).slice(2), [0, 0, 255, 255]); // モザイクは新しい画像から作り直す
   // 切り抜いてあれば、収まるかぎり範囲を保つ
   await ed.evaluate(() => change(() => { doc.shapes = doc.shapes.slice(0, 2); doc.crop = { x: 20, y: 30, w: 200, h: 100 }; }));
