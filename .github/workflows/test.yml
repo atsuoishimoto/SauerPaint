@@ -65,7 +65,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # release.yml も、ここで作った zip を使う
+  # 証明書を使わない版。試すためのもので、リリースには使わない
   mac-package:
     runs-on: macos-latest
     timeout-minutes: 15
@@ -86,11 +86,11 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           for arch in arm64 x64; do
-            ditto -c -k --keepParent "dist/Sauer Paint-darwin-$arch" "Sauer-Paint-$version-mac-$arch.zip"
+            ditto -c -k --keepParent "dist/Sauer Paint-darwin-$arch" "Sauer-Paint-$version-mac-$arch-unsigned.zip"
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: package-mac
+          name: unsigned-mac
           path: '*.zip'
           if-no-files-found: error
           compression-level: 0
